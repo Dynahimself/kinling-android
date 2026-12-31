@@ -331,7 +331,7 @@ internal fun Sketch.keepsake(tag: String?): Boolean {
                 stroke("M-2,-5 V-2 M3,-5 V-2", rim, 1.6f)
             }
         }
-        "song" -> {
+        "song", "music", "hum" -> {
             shape("M-9,-13 L15,-19 V-11 L-9,-5Z", P.dusk, rim, 2.2f)
             stroke("M-9,-10 V12 M15,-16 V6", rim, 3.2f)
             oval(-14f, 13f, 6.5f, 5.4f, P.berry, rim, 2.3f)

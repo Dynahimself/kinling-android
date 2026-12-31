@@ -6,7 +6,24 @@ import dev.dyna.kinling.art.Motion
 import dev.dyna.kinling.net.*
 import dev.dyna.kinling.ui.theme.Theme
 import java.time.Instant
-import org.json.JSONObject
+import org.json.*
+
+/** No alert makes a sound inside these hours. They wait for the next check after them. */
+enum class QuietHours(val label: String, private val from: Int, private val until: Int) {
+    OFF("Off", 0, 0),
+    TEN_TO_EIGHT("10 PM – 8 AM", 22, 8),
+    ELEVEN_TO_SEVEN("11 PM – 7 AM", 23, 7);
+
+    fun covers(hour: Int) = this != OFF && (hour >= from || hour < until)
+}
+
+/** Alerts a parent can mute on their own. Cuddles and hatching days follow the main switch. */
+enum class AlertTopic(val label: String) {
+    BATH("Bath"),
+    TUMMY("Tummy"),
+    SLEEP("Sleep"),
+    NOTES("Notes"),
+}
 
 /**
  * Main-thread state. Preferences apply in one edit per session transition, including its private
@@ -45,6 +62,97 @@ class KinlingStore(context: Context) {
     var sound by mutableStateOf(prefs.getBoolean("sound", true))
         private set
 
+    var haptics by mutableStateOf(prefs.getBoolean("haptics", true))
+        private set
+
+    var alerts by mutableStateOf(prefs.getBoolean("alerts", true))
+        private set
+
+    var quietHours by
+        mutableStateOf(
+            QuietHours.entries.find { it.name == prefs.getString("quiet_hours", null) }
+                ?: QuietHours.TEN_TO_EIGHT
+        )
+        private set
+
+    var muted by
+        mutableStateOf(
+            AlertTopic.entries
+                .filter { it.name in prefs.getStringSet("muted_alerts", null).orEmpty() }
+                .toSet()
+        )
+        private set
+
+    /** True while a parent has the nursery open in front of them. Never saved. */
+    var looking = false
+
+    fun touch(value: Boolean) {
+        haptics = value
+        prefs.edit().putBoolean("haptics", value).apply()
+    }
+
+    fun alert(value: Boolean) {
+        alerts = value
+        prefs.edit().putBoolean("alerts", value).apply()
+    }
+
+    fun rest(value: QuietHours) {
+        quietHours = value
+        prefs.edit().putString("quiet_hours", value.name).apply()
+    }
+
+    fun mute(topic: AlertTopic, value: Boolean) {
+        muted = if (value) muted + topic else muted - topic
+        prefs.edit().putStringSet("muted_alerts", muted.map { it.name }.toSet()).apply()
+    }
+
+    /** Best mini-game rounds on this device, until its parent signs out. */
+    fun best(game: Game) = prefs.getInt("best_${game.name}", 0)
+
+    fun keepBest(game: Game, score: Int) {
+        if (score > best(game)) prefs.edit().putInt("best_${game.name}", score).apply()
+    }
+
+    /** The last finished round, while its kid might still hear about it. It was still played if the app is swiped away meanwhile. */
+    var untold by mutableStateOf(read("untold", Wire::earn))
+        private set
+
+    @Synchronized
+    fun owe(run: EarnRequest?) {
+        untold = run
+        prefs.edit().putString("untold", run?.json()?.toString()).apply()
+    }
+
+    /** Rounds left behind and not sent yet, oldest first. They wait here for as long as the server is out of reach. */
+    var owed = read("owed") { it.list("runs", Wire::earn) }.orEmpty()
+        private set
+
+    private fun owed(runs: List<EarnRequest>) =
+        prefs.edit().putString("owed", JSONObject().put("runs", JSONArray(runs.map { it.json() })).toString())
+
+    /** Moves in one edit, so a crash can neither lose [run] nor leave it in both places. */
+    @Synchronized
+    fun bank(run: EarnRequest) {
+        owed = owed + run
+        val edit = owed(owed)
+        if (untold === run) {
+            untold = null
+            edit.remove("untold")
+        }
+        edit.apply()
+    }
+
+    /**
+     * Whoever takes [run] off the list may send it, once. Written to disk before returning, because
+     * after a crash an unpaid round is a pity and a round paid twice is a bug. Not for the main thread.
+     */
+    @Synchronized
+    fun claim(run: EarnRequest): Boolean {
+        if (run !in owed) return false
+        owed = owed - run
+        return owed(owed).commit()
+    }
+
     fun appearance(value: Theme) {
         theme = value
         prefs.edit().putString("theme", value.name).apply()
@@ -60,17 +168,22 @@ class KinlingStore(context: Context) {
         prefs.edit().putBoolean("sound", value).apply()
     }
 
+    @Synchronized
     fun signIn(url: String, value: Session) {
         server = normalizeUrl(url)
         session = value
         nursery = null
         widget = null
+        untold = null
+        owed = emptyList()
         prefs
             .edit()
             .putString("server", server)
             .putString("session", value.json().toString())
             .remove("nursery")
             .remove("widget")
+            .remove("untold")
+            .remove("owed")
             .apply()
     }
 
@@ -86,18 +199,29 @@ class KinlingStore(context: Context) {
         prefs.edit().putString("widget", snapshot?.json()?.toString()).apply()
     }
 
+    @Synchronized
     fun signOut() {
         session = null
         nursery = null
         widget = null
-        prefs.edit().remove("session").remove("nursery").remove("widget").apply()
+        untold = null
+        owed = emptyList()
+        prefs
+            .edit()
+            .remove("session")
+            .remove("nursery")
+            .remove("widget")
+            .remove("untold")
+            .remove("owed")
+            .apply { for (game in Game.entries) remove("best_${game.name}") }
+            .apply()
     }
 
     fun cache(value: Nursery, focusId: String? = widget?.kidId) {
         val kids = value.kids
         val selected = kids.find { it.id == focusId } ?: kids.firstOrNull()
         nursery = value
-        widget = selected?.snapshot(Instant.now().toString())
+        widget = selected?.snapshot(Instant.now().toString(), value.householdCoins)
         prefs
             .edit()
             .putString("nursery", value.json().toString())
@@ -110,6 +234,21 @@ class KinlingStore(context: Context) {
         val kids = nursery?.kids.orEmpty().toMutableList()
         val index = kids.indexOfFirst { it.id == kid.id }
         if (index == -1) kids.add(kid) else kids[index] = kid
-        cache(Nursery(kids, family.householdName), if (focus) kid.id else widget?.kidId)
+        cache(
+            Nursery(kids, family.householdName, nursery?.householdCoins),
+            if (focus) kid.id else widget?.kidId,
+        )
+    }
+
+    /** Goes up with every balance we hear, even an unchanged one. A slow reply uses it to notice newer news. */
+    var coinVersion = 0
+        private set
+
+    /** The shared jar. An unknown balance never overwrites a known one. */
+    fun coins(value: Int?) {
+        if (value == null) return
+        coinVersion++
+        val family = nursery ?: return
+        if (value != family.householdCoins) cache(family.copy(householdCoins = value))
     }
 }

@@ -79,6 +79,74 @@ class ProtocolTest {
     }
 
     @Test
+    fun speciesCoinsAndAlertsSurviveTheTrip() {
+        val kid = mochi.copy(
+            species = Species.chinchilla,
+            speciesProfile = SpeciesProfile(SleepSchedule.crepuscular, BathStyle.dust, "Dust, never water.", listOf("timothy_hay_biscuits")),
+            careAlerts = listOf(dustBath, bedtime),
+        )
+        val family = Nursery(listOf(kid), "Our Nursery", 120)
+        assertEquals(family, Wire.nursery(family.json()))
+        val snapshot = kid.snapshot("now", 120)
+        assertEquals(snapshot, Wire.widget(snapshot.json()))
+        assertEquals(CareNeed.Bath, kid.careAlerts[0].need)
+        assertTrue(kid.careAlerts[0].rank < kid.careAlerts[1].rank)
+        for (species in Species.entries) {
+            val json = family.copy(kids = listOf(kid.copy(species = species))).json()
+            assertEquals(species, Wire.nursery(json).kids.single().species)
+        }
+    }
+
+    @Test
+    fun olderServersHaveNoCoinsProfilesOrAlerts() {
+        val old = JSONObject(nursery.json().toString()).apply {
+            remove("household_coins")
+            getJSONArray("kids").getJSONObject(0).apply {
+                remove("species_profile")
+                remove("care_alerts")
+            }
+        }
+        val family = Wire.nursery(old)
+        assertNull("Unknown isn't the same as broke", family.householdCoins)
+        assertNull(family.kids.single().speciesProfile)
+        assertTrue(family.kids.single().careAlerts.isEmpty())
+        // And a newer one may know rhythms we don't.
+        val odd = JSONObject(family.json().toString()).apply {
+            getJSONArray("kids").getJSONObject(0).put("species_profile",
+                JSONObject("""{"sleep_schedule":"lunar","bath_style":"sand","care_tip":"Hm.","loved_foods":[]}"""))
+        }
+        assertEquals(1, Wire.nursery(odd).kids.size)
+    }
+
+    @Test
+    fun theSharedWallet() = runBlocking {
+        val api = KinlingApiClient(mock.url("/").toString(), session.token)
+        enqueue("""{"coins":96,"recent":[{"id":"w","parent_name":"Sam","delta":-24,"source":"feed","detail":"Mango Slices for Mochi","created_at":"now"}]}""")
+        val wallet = api.wallet()
+        assertEquals(96, wallet.coins)
+        assertEquals(-24, wallet.recent.single().delta)
+        sent("/wallet")
+
+        enqueue("""{"coins":108,"earned":12,"capped":false,"note":"Nice catch!"}""")
+        val earned = api.earn(EarnRequest("star_catch", "timed", 9, 15, "k1"))
+        assertEquals(108, earned.coins)
+        assertEquals(12, earned.earned)
+        val body = sent("/wallet/earn", "POST")
+        assertEquals("star_catch", body.getString("source"))
+        assertEquals(9, body.getInt("score"))
+
+        enqueue("""{"code":"insufficient_coins","detail":"That costs 24 coins.","required":24,"balance":7}""", 409)
+        val short = runCatching { api.interact("k1", Interaction(Action.feed, "mango_slices")) }.exceptionOrNull() as ApiError
+        assertEquals("insufficient_coins", short.code)
+        assertEquals(24, short.required)
+        assertEquals(7, short.balance)
+        sent("/kids/k1/interact", "POST")
+
+        val event = Wire.event(JSONObject("""{"type":"wallet_updated","payload":{"coins":131,"delta":11,"parent_name":"Sam","source":"star_catch","detail":"Star Catch"}}"""))
+        assertEquals(Event.Wallet(131, 11, "Sam", "star_catch", "Star Catch"), event)
+    }
+
+    @Test
     fun loginAndParents() = runBlocking {
         val api = KinlingApiClient(mock.url("/").toString(), session.token)
         enqueue(

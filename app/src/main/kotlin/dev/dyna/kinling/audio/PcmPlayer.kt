@@ -9,16 +9,20 @@ class PcmPlayer : AutoCloseable {
     private val thread = HandlerThread("Kinling chimes").apply { start() }
     private val handler = Handler(thread.looper)
     private val clips = arrayOfNulls<ShortArray>(Cue.entries.size)
-    private var voice: AudioTrack? = null
+    // Three at once, so a quick streak lets each note ring instead of cutting it short.
+    private val voices = arrayOfNulls<AudioTrack>(3)
+    private var next = 0
 
-    private fun drop() {
-        runCatching { voice?.release() }
-        voice = null
+    private fun drop(i: Int) {
+        runCatching { voices[i]?.release() }
+        voices[i] = null
     }
 
     fun play(cue: Cue) {
         handler.post {
-            drop()
+            val seat = next
+            next = (seat + 1) % voices.size
+            drop(seat)
             try {
                 val pcm =
                     clips[cue.ordinal] ?: CozySynth.render(cue).also { clips[cue.ordinal] = it }
@@ -40,17 +44,17 @@ class PcmPlayer : AutoCloseable {
                         )
                         .setBufferSizeInBytes(pcm.size * 2)
                         .build()
-                voice = track
-                if (track.write(pcm, 0, pcm.size) == pcm.size) track.play() else drop()
+                voices[seat] = track
+                if (track.write(pcm, 0, pcm.size) == pcm.size) track.play() else drop(seat)
             } catch (_: RuntimeException) {
-                drop()
+                drop(seat)
             }
         }
     }
 
     fun silence() {
         handler.removeCallbacksAndMessages(null)
-        handler.post { drop() }
+        handler.post { for (i in voices.indices) drop(i) }
     }
 
     override fun close() {

@@ -99,6 +99,25 @@ internal open class Sketch(val p: Palette) {
         if (border != 0) c.drawRoundRect(x, y, x + w, y + h, r, r, brush(border, weight))
     }
 
+    /** Part of an ellipse's edge, from [start] degrees. [square] ends meet a second arc without a bump. */
+    fun arc(
+        x: Float,
+        y: Float,
+        rx: Float,
+        ry: Float,
+        start: Float,
+        sweep: Float,
+        color: Int,
+        weight: Float,
+        shader: Shader? = null,
+        square: Boolean = false,
+    ) {
+        val brush = brush(color, weight, shader)
+        if (square) brush.strokeCap = Paint.Cap.BUTT
+        c.drawArc(x - rx, y - ry, x + rx, y + ry, start, sweep, false, brush)
+        brush.strokeCap = Paint.Cap.ROUND
+    }
+
     fun shape(
         d: String,
         color: Int,
@@ -122,6 +141,9 @@ internal open class Sketch(val p: Palette) {
 
     fun stroke(d: String, color: Int, weight: Float = 3f) =
         c.drawPath(outline(d), brush(color, weight))
+
+    /** The same stroke, lowered to [y]. Saves a canvas transform for a single line. */
+    fun stroke(d: String, y: Float, color: Int, weight: Float) = at(0f, y) { stroke(d, color, weight) }
 
     fun dash(x: Float, y: Float, xx: Float, yy: Float, color: Int, weight: Float = 3f) =
         c.drawLine(x, y, xx, yy, brush(color, weight))

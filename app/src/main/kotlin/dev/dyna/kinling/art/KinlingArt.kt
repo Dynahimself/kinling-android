@@ -18,6 +18,12 @@ import kotlin.math.*
 class KinlingArt(portrait: Portrait, palette: Palette) {
     private val artist = KidPainter(palette, portrait)
 
+    /** Turn the eyes toward something. Each axis runs from -1 to 1. */
+    fun look(x: Float, y: Float) {
+        artist.lookX = x.coerceIn(-1f, 1f) * 4.6f
+        artist.lookY = y.coerceIn(-1f, 1f) * 4f
+    }
+
     fun draw(
         canvas: Canvas,
         width: Float,
@@ -78,7 +84,9 @@ internal class KidPainter(p: Palette, val kid: Portrait) : Sketch(p) {
         when (animal) {
             Species.panda,
             Species.red_panda,
-            Species.penguin -> dark
+            Species.penguin,
+            Species.bat -> dark
+            Species.chinchilla -> tint(face, P.pink, .2f)
             else -> face
         }
     val sleepy = pose == Pose.sleep || mood == Mood.sleepy
@@ -102,8 +110,21 @@ internal class KidPainter(p: Palette, val kid: Portrait) : Sketch(p) {
             fade(P.pink, 10),
             android.graphics.Shader.TileMode.CLAMP,
         )
+    val snake = animal == Species.snake
+    val neck = traits.chin + traits.scale * 52f
+    /** Something is held up, waved or cheered with. Tails and wings follow. */
+    val lifted =
+        !sleepy && (pose == Pose.wave || pose == Pose.bounce || pose == Pose.splash || mood == Mood.excited)
+    val tailInFront =
+        pose == Pose.eat || pose == Pose.draw || pose == Pose.cuddle || pose == Pose.think
+    val tailUp = lifted && !tailInFront && pose != Pose.peek
+    /** How high the thing in our paws is, in the kid's own coordinates. */
+    val grip = neck + (if (pose == Pose.eat) 5f else 46f) * (304f - neck) / 100f
+    val tail = if (snake) tailOutline() else android.graphics.Path()
     var sway = 0f
     var blink = false
+    var lookX = 0f
+    var lookY = 0f
 
     fun paint(t: Float) {
         sway = sin(t * 2.55f)
@@ -128,13 +149,16 @@ internal class KidPainter(p: Palette, val kid: Portrait) : Sketch(p) {
                 else -> 0f
             }
         at(if (pose == Pose.peek) -13f else 0f, -bounce) {
-            val neck = traits.chin + traits.scale * 52f
-            at(0f, neck, 1f, (304f - neck) / 100f) { body() }
-            at(0f, traits.chin + sway * 2f, traits.scale, angle = tilt + sway * .85f) {
+            if (snake && baby && !tailInFront) snakeTail()
+            if (snake && !baby) coils() else at(0f, neck, 1f, (304f - neck) / 100f) { body() }
+            val nod = if (!snake || baby) 0f else if (pose == Pose.peek) 12f else if (sleepy) 7f else 0f
+            at(0f, traits.chin + nod + sway * 2f, traits.scale, angle = tilt + sway * .85f) {
                 head()
                 headwear()
             }
             at(0f, neck, 1f, (304f - neck) / 100f) { paws() }
+            if (snake && tailInFront) snakeTail()
+            if (snake && pose == Pose.peek) hidingCoil()
             effects()
         }
     }
@@ -238,8 +262,11 @@ internal class KidPainter(p: Palette, val kid: Portrait) : Sketch(p) {
                     shape("M38,-60 Q112,-92 120,9 Q118,61 74,46 Q52,8 38,-60Z", dark, rim)
                     stroke("M84,-46 Q106,-28 106,4", fade(P.milk, 102), 8f)
                 }
+            Species.bat -> batEars()
+            Species.chinchilla -> chinchillaEars()
             Species.penguin,
-            Species.froglet -> Unit
+            Species.froglet,
+            Species.snake -> Unit
             else ->
                 both {
                     val panda = animal == Species.panda
@@ -272,6 +299,10 @@ internal class KidPainter(p: Palette, val kid: Portrait) : Sketch(p) {
                     "M-90,-2 C-80,-104 80,-104 90,-2 L105,13 L98,16 L108,29 Q84,76 0,77 Q-84,76 -108,29 L-98,16 L-105,13Z"
                 Species.froglet ->
                     "M-93,-16 C-107,-89 -49,-104 -22,-64 Q0,-69 22,-64 C50,-104 107,-89 93,-16 C141,105 -141,105 -93,-16Z"
+                Species.chinchilla ->
+                    "M-91,-8 C-88,-101 88,-101 91,-8 Q102,-1 99,10 Q113,17 107,31 Q114,45 100,51 Q96,67 79,65 Q66,79 48,72 Q0,86 -48,72 Q-66,79 -79,65 Q-96,67 -100,51 Q-114,45 -107,31 Q-113,17 -99,10 Q-102,-1 -91,-8Z"
+                Species.snake ->
+                    "M-91,-2 C-88,-100 88,-100 91,-2 C105,42 74,77 0,77 C-74,77 -105,42 -91,-2Z"
                 else -> "M-96,9 C-96,-105 94,-107 96,9 C105,99 -105,99 -96,9Z"
             }
         if (candy) stroke(outline, P.icing, 15f)
@@ -325,10 +356,14 @@ internal class KidPainter(p: Palette, val kid: Portrait) : Sketch(p) {
                     oval(68f, 4f, 3f, 3f, dark)
                 }
             }
+            Species.bat -> batFace()
+            Species.chinchilla -> chinchillaFace()
+            Species.snake -> snakeFace()
             else -> Unit
         }
+        val smooth = animal == Species.froglet || snake
         // Short guard hairs and pale tufts break up each coat without obscuring the markings.
-        if (animal != Species.froglet && animal != Species.penguin)
+        if (!smooth && animal != Species.penguin)
             both {
                 val glint =
                     fade(
@@ -342,7 +377,7 @@ internal class KidPainter(p: Palette, val kid: Portrait) : Sketch(p) {
             }
         if (
             animal == Species.penguin ||
-                big && animal != Species.panda && animal != Species.froglet ||
+                big && !smooth && animal != Species.panda && animal != Species.bat && animal != Species.chinchilla ||
                 (animal == Species.kitten && !baby)
         ) {
             shape("M-24,-66 Q-12,-75 -22,-89 Q-5,-91 7,-78 L13,-94 Q33,-86 20,-64", face, rim)
@@ -370,7 +405,7 @@ internal class KidPainter(p: Palette, val kid: Portrait) : Sketch(p) {
                 dash(2f, -3f, -1f, 4f, P.coral, 2f)
                 dash(9f, -3f, 6f, 4f, P.coral, 2f)
             }
-            if (animal == Species.kitten || animal == Species.otter || animal == Species.bunny) {
+            if (animal == Species.kitten || animal == Species.otter || animal == Species.bunny || animal == Species.chinchilla) {
                 stroke("M71,20 L104,14 M75,29 L108,31 M76,38 L100,49", rim, 2.6f)
             }
         }
@@ -378,11 +413,12 @@ internal class KidPainter(p: Palette, val kid: Portrait) : Sketch(p) {
             val scale =
                 when {
                     frog -> 1.48f
+                    snake -> if (baby || mood == Mood.clingy) 1.26f else if (mood == Mood.curious && side == 1) 1.24f else 1.15f
                     baby || mood == Mood.clingy -> 1.17f
                     mood == Mood.curious && side == 1 -> 1.15f
                     else -> 1f
                 }
-            at(side * (if (frog) 56f else 40f), if (frog) -39f else 9f, scale) {
+            at(side * (if (frog) 56f else if (snake) 43f else 40f), if (frog) -39f else if (snake) 4f else 9f, scale) {
                 if (frog) oval(0f, 0f, 19f, 22f, P.icing)
                 if (
                     sleepy ||
@@ -398,7 +434,10 @@ internal class KidPainter(p: Palette, val kid: Portrait) : Sketch(p) {
                         )
                     }
                 } else {
-                    at(if (shy) -4f else if (pose == Pose.think) 3f else 0f, if (shy) 3f else 0f) {
+                    at(
+                        lookX + if (shy) -4f else if (pose == Pose.think) 3f else 0f,
+                        lookY + if (shy) 3f else 0f,
+                    ) {
                         oval(0f, 0f, 14.5f, 17f, P.icing, P.eyeliner, 2.4f)
                         oval(0f, -1f, 12.6f, 15.4f, dark, shader = iris)
                         oval(0f, -3f, 9.9f, 11.8f, P.eyeliner)
@@ -438,8 +477,9 @@ internal class KidPainter(p: Palette, val kid: Portrait) : Sketch(p) {
                     shape("M-12,0 Q0,3 12,0 Q0,20 -12,0Z", P.berry, rim, 2f)
                 }
                 return@at
-            } else if (!frog) {
-                if (animal != Species.fox)
+            } else if (!frog && !snake) {
+                if (animal == Species.bat) both { oval(8.5f, 6.5f, 13f, 12f, P.icing) }
+                else if (animal != Species.fox)
                     oval(0f, 5f, if (animal == Species.otter) 32f else 26f, 19f, P.icing)
                 if (animal == Species.otter || animal == Species.puppy)
                     both {
@@ -447,24 +487,49 @@ internal class KidPainter(p: Palette, val kid: Portrait) : Sketch(p) {
                         oval(19f, 4f, 1.5f, 1.5f, P.caramel)
                     }
                 val nose =
-                    if (animal == Species.bunny || animal == Species.kitten) P.coral else P.eyeliner
-                shape("M-9,-5 Q-10,-11 0,-11 Q10,-11 9,-5 Q0,6 -9,-5Z", nose, rim, 1.4f)
-                dash(-4f, -8f, 0f, -8f, fade(P.icing, 155), 2f)
+                    when (animal) {
+                        Species.bunny,
+                        Species.kitten -> P.coral
+                        Species.chinchilla -> P.pink
+                        else -> P.eyeliner
+                    }
+                if (animal == Species.bat) at(0f, -4f, .8f, .74f) {
+                    // A button heart, not a snout.
+                    shape("M0,-5 C-8,-20 -26,-5 0,13 C26,-5 8,-20 0,-5Z", P.berry, rim, 2.4f)
+                    dash(-8f, -5f, -5f, -7f, fade(P.icing, 190), 2.6f)
+                } else {
+                    shape("M-9,-5 Q-10,-11 0,-11 Q10,-11 9,-5 Q0,6 -9,-5Z", nose, rim, 1.4f)
+                    dash(-4f, -8f, 0f, -8f, fade(P.icing, 155), 2f)
+                }
             }
             when {
                 pose == Pose.eat -> stroke("M-10,8 Q-6,15 0,8 Q8,16 13,6", rim, 3.3f)
                 mood == Mood.excited || pose == Pose.bounce || delighted -> {
                     shape("M-13,6 Q0,12 13,6 Q12,26 0,25 Q-12,26 -13,6Z", P.eyeliner, rim, 2.5f)
                     oval(0f, 19f, 8f, 5f, P.pink)
+                    if (animal == Species.bat) both { fang(7.4f, 8f) }
                 }
                 mood == Mood.hungry || mood == Mood.curious || sleepy ->
                     oval(0f, 11f, 5f, if (sleepy) 9f else 6f, rim)
                 mood == Mood.clingy -> stroke("M-10,15 Q0,5 10,15", rim, 3.4f)
                 frog -> stroke("M-29,5 Q0,32 29,5", rim, 4f)
+                snake -> {
+                    // A wide little smile with the tip of a tongue left out.
+                    stroke("M0,14 V21 M0,21 L-3.6,26 M0,21 L3.6,26", P.berry, 3f)
+                    stroke("M-19,5 Q-17,8 -14,9 Q0,19 14,9 Q17,8 19,5", rim, 3.6f)
+                }
+                animal == Species.bat -> {
+                    fang(8f, 11f)
+                    stroke("M-13,6 Q-8,16 0,6 Q8,16 13,6 M0,6 V0", rim, 3.2f)
+                }
                 else -> stroke("M-13,6 Q-8,16 0,6 Q8,16 13,6 M0,6 V0", rim, 3.2f)
             }
         }
     }
+
+    /** One tiny pearl. Nobody has ever been scared of it. */
+    private fun fang(x: Float, y: Float) =
+        at(x, y) { shape("M-3.6,-1 Q-1.8,5 -.2,6.6 Q2,4.6 3.6,-1.4Z", P.icing, rim, 1.7f) }
 
     private fun effects() {
         val y = traits.chin - 56f + sway * 5f

@@ -27,6 +27,9 @@ class KinlingSocketClient(server: String, token: String, http: OkHttpClient = tr
     val state = status.asStateFlow()
     val events = updates.asSharedFlow()
 
+    /** Nobody is looking, so a server that is away gets knocked on far less often. */
+    @Volatile var resting = false
+
     // The lifecycle owns this job. Cancellation closes the active socket or cancels its retry
     // delay.
     suspend fun run() {
@@ -48,7 +51,7 @@ class KinlingSocketClient(server: String, token: String, http: OkHttpClient = tr
                 }
                 status.value = Connection.Retrying
                 delay(backoff)
-                backoff = minOf(30000L, backoff * 2)
+                backoff = minOf(if (resting) 300_000L else 30_000L, backoff * 2)
             }
         } finally {
             if (status.value != Connection.Unauthorized) status.value = Connection.Paused

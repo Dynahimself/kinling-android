@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application android:name=".KinlingApp" android:allowBackup="false" android:usesCleartextTraffic="true"
         android:icon="@drawable/kinling" android:label="Kinling" android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <receiver android:name=".widget.KinlingWidgetProvider" android:exported="false" android:label="Kinling">

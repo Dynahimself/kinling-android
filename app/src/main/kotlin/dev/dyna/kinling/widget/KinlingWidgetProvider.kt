@@ -11,6 +11,7 @@ import dev.dyna.kinling.R
 import dev.dyna.kinling.art.Daylight
 import dev.dyna.kinling.data.KinlingStore
 import dev.dyna.kinling.net.*
+import dev.dyna.kinling.notify.CareNotifier
 import java.util.concurrent.TimeUnit
 import dev.dyna.kinling.ui.theme.Theme
 import kotlinx.coroutines.*
@@ -19,13 +20,10 @@ import kotlin.math.*
 
 class KinlingWidgetProvider : AppWidgetProvider() {
     override fun onEnabled(context:Context) {
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork("kinling-background",
-            ExistingPeriodicWorkPolicy.KEEP,PeriodicWorkRequestBuilder<WidgetRefreshWorker>(30,TimeUnit.MINUTES)
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-                .setInitialDelay(30,TimeUnit.MINUTES).build())
+        Widgets.schedule(context,(context.applicationContext as KinlingApp).store,true)
     }
     override fun onDisabled(context:Context) {
-        WorkManager.getInstance(context).cancelUniqueWork("kinling-background")
+        Widgets.schedule(context,(context.applicationContext as KinlingApp).store,false)
     }
     override fun onUpdate(context:Context,manager:AppWidgetManager,ids:IntArray) {
         WorkManager.getInstance(context).enqueueUniqueWork("kinling-current",
@@ -40,7 +38,9 @@ class KinlingWidgetProvider : AppWidgetProvider() {
 class WidgetRefreshWorker(context:Context,params:WorkerParameters): CoroutineWorker(context,params) {
     override suspend fun doWork(): Result = withContext(Dispatchers.Main.immediate) {
         val store=(applicationContext as KinlingApp).store
-        Widgets.refresh(applicationContext,store,inputData.getBoolean(FORCE,false))
+        val fresh=Widgets.refresh(applicationContext,store,inputData.getBoolean(FORCE,false))
+        // The same reply carries the care alerts. Offline, an old one is no reason to knock.
+        if(fresh || store.session==null) CareNotifier.widget(applicationContext,store)
         Result.success()
     }
 }
@@ -50,6 +50,22 @@ private const val FORCE="force"
 
 internal object Widgets {
     private val turn=Mutex()
+
+    private fun ids(context:Context)=AppWidgetManager.getInstance(context)
+        .getAppWidgetIds(ComponentName(context,KinlingWidgetProvider::class.java))
+
+    /** One check every half hour serves the widget and the care alerts, while either is wanted. */
+    fun schedule(context:Context,store:KinlingStore,pinned:Boolean=ids(context).isNotEmpty()) {
+        val work=WorkManager.getInstance(context)
+        if(!pinned && (store.session==null || !store.alerts)) {
+            work.cancelUniqueWork("kinling-background")
+            return
+        }
+        work.enqueueUniquePeriodicWork("kinling-background",
+            ExistingPeriodicWorkPolicy.KEEP,PeriodicWorkRequestBuilder<WidgetRefreshWorker>(30,TimeUnit.MINUTES)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setInitialDelay(30,TimeUnit.MINUTES).build())
+    }
 
     /** Fetch before drawing, so one refresh sends the launcher at most one picture per widget. */
     suspend fun refresh(context:Context,store:KinlingStore,force:Boolean=false): Boolean {
@@ -95,7 +111,9 @@ internal object Widgets {
     }
 
     private fun face(store:KinlingStore): Face {
-        val kid=store.widget?.takeIf { store.session!=null }?.copy(updatedAt="")
+        // The widget draws neither coins nor alerts, so a change in them isn't a new picture.
+        val kid=store.widget?.takeIf { store.session!=null }
+            ?.copy(updatedAt="",householdCoins=null,careAlerts=emptyList(),speciesProfile=null)
         // The empty nest has no time of day, so a signed-out launcher is drawn once and left alone.
         return Face(kid,store.theme,if(kid==null) Daylight.Morning else Daylight.at())
     }
@@ -106,7 +124,7 @@ internal object Widgets {
         val shown=context.getSharedPreferences("kinling_widget",Context.MODE_PRIVATE)
         turn.withLock {
             while(true) {
-                val ids=manager.getAppWidgetIds(ComponentName(context,KinlingWidgetProvider::class.java))
+                val ids=ids(context)
                 val face=face(store)
                 if(ids.isEmpty() || !force && shown.getString("face",null)==face.digest) return
                 // Forget the old picture first, in case this is cancelled between two widgets.
@@ -132,12 +150,10 @@ internal object Widgets {
             WidgetRenderer.render(context,kid,face.theme,(width*scale).roundToInt(),(height*scale).roundToInt(),face.light)
         }
         if(face(store)!=face) return false
-        val intent=Intent(context,MainActivity::class.java).putExtra("kid",kid?.kidId)
-            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val views=RemoteViews(context.packageName,R.layout.kinling_widget).apply {
             setImageViewBitmap(R.id.nest,bitmap)
             setContentDescription(R.id.nest,kid?.let { "${it.name}. ${it.thoughtBubble}. ${it.unreadNotesCount} unread notes." } ?: "Open Kinling")
-            setOnClickPendingIntent(R.id.nest,PendingIntent.getActivity(context,id,intent,
+            setOnClickPendingIntent(R.id.nest,PendingIntent.getActivity(context,id,MainActivity.visit(context,kid?.kidId),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
         }
         manager.updateAppWidget(id,views)

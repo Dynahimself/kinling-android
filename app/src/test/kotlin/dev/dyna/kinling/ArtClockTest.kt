@@ -16,7 +16,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
-class ArtClockTest {
+class ArtClockTest : TidyLooper() {
     @Test
     fun clockSleepsWithTheWindowAndMotionPreference() {
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()

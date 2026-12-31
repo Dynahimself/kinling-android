@@ -72,7 +72,7 @@ internal val mochi =
     application = android.app.Application::class,
 )
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class ScreensScreenshotTest {
+class ScreensScreenshotTest : TidyLooper() {
     private fun render(
         file: String?,
         width: Int = 390,
@@ -204,7 +204,7 @@ class ScreensScreenshotTest {
 
     @Test
     fun adopt() = render("adopt_portrait", height = 980, inspect = ::checkSpecies) {
-        AdoptScreen(false, null, {}, {})
+        AdoptScreen(false, null, {}, Catalog.bundled(LocalContext.current)::nature) {}
     }
 
     @Test
@@ -213,21 +213,21 @@ class ScreensScreenshotTest {
             render("adopt_${width}_large", width, 1400, inspect = ::checkSpecies) {
                 val large = Density(LocalDensity.current.density, fontScale = 1.3f)
                 CompositionLocalProvider(LocalDensity provides large) {
-                    AdoptScreen(false, null, {}, {})
+                    AdoptScreen(false, null, {}, Catalog.bundled(LocalContext.current)::nature) {}
                 }
             }
         }
     }
 
     @Composable
-private fun sample(kid:KidSummary=mochi):Family {
+    private fun sample(kid:KidSummary=mochi,coins:Int?=120):Family {
         val context=LocalContext.current
         val scope=rememberCoroutineScope()
         val p=palette
         return remember {
             val store=KinlingStore(context)
             store.signIn("http://127.0.0.1:1",session)
-            store.update(kid,true)
+            store.cache(Nursery(listOf(kid),"Our Nursery",coins),kid.id)
             store.appearance(p.theme)
             Family(store,session,scope,Catalog.bundled(context)) {}.apply {
                 connection=Connection.Live
@@ -281,9 +281,11 @@ private fun sample(kid:KidSummary=mochi):Family {
         FridgeNote("n3","k1","Sam","p1","We made sunny circles. There’s one for you under the little red bowl.","pancake",true,date))
 
     @Composable
-    private fun preview(panel:Panel?=null,game:Game?=null,kid:KidSummary=mochi,tab:Tab=Tab.Nursery) {
-        val home=sample(kid)
+    private fun preview(panel:Panel?=null,game:Game?=null,kid:KidSummary=mochi,tab:Tab=Tab.Nursery,coins:Int?=120,
+        setup:Family.()->Unit={}) {
+        val home=sample(kid,coins)
         remember(home) {
+            home.setup()
             home.panel=panel
             home.game=game
             home.tab=tab
@@ -310,7 +312,42 @@ private fun sample(kid:KidSummary=mochi):Family {
         }
         Household(home,time=Daylight.Morning)
     }
-    @Test fun preferences()=render("settings_portrait",height=1460) { preview(tab=Tab.Settings) }
+    private fun raised(kid:KidSummary,vararg alerts:CareAlert)=
+        kid.copy(speciesProfile=Catalog.bundled(RuntimeEnvironment.getApplication()).nature(kid.species),careAlerts=alerts.toList())
+    private val dusty get()=raised(mochi.copy(name="Pebble",species=Species.chinchilla,mood=Mood.messy,equippedAccessory=Accessory.none,
+            needs=Needs(64.0,81.0,22.0,77.0,58.0)),
+        CareAlert("bath","soon","Pebble needs a velvet dust bath!","Where did the poof go? Pour a bowl of dust and stand back."),
+        CareAlert("notes","gentle","Pebble left you a note","It is up on the fridge, under the good magnet."))
+    private val noodle get()=raised(mochi.copy(name="Noodle",species=Species.snake,equippedAccessory=Accessory.rain_hat),
+        CareAlert("sleep","soon","It's bedtime for Noodle","The warm part of the day is over. Got a blanket that remembers the sun?"))
+    private val fig get()=raised(mochi.copy(name="Fig",species=Species.bat),
+        CareAlert("hunger","soon","Fig is really hungry","Sweet Fig Nectar would be a dream, and warm toast is always free."))
+
+    @Test fun coinsAndAlert() {
+        render("nursery_coins_alert_portrait") { preview(kid=dusty) }
+        render("nursery_coins_alert_small",320,700,Theme.STICKERBOOK) { preview(kid=noodle,coins=1480) }
+        render("nursery_coins_alert_landscape",1050,590,Theme.COTTAGE) { preview(kid=fig,coins=7) }
+        render(null,320,626,Theme.COTTAGE) { preview(kid=fig,coins=99999) }
+    }
+    @Test fun pricedCare() {
+        render("care_sheet_coins_portrait") { preview(Panel.Food,kid=fig,coins=11) }
+        render("care_sheet_bath_portrait",theme=Theme.STICKERBOOK) { preview(Panel.Bath,kid=dusty) }
+        render("care_sheet_bedtime_portrait",theme=Theme.COTTAGE) { preview(Panel.Bedtime,kid=noodle) }
+        render("care_sheet_small",320,640) { preview(Panel.Food,kid=dusty,coins=0) }
+        render(null) { preview(Panel.Food,coins=null) }
+    }
+    @Test fun emptyJar() {
+        render("nursery_shortage_portrait") { preview(kid=fig,coins=8) {
+            fail(ApiError(409,"insufficient_coins","You need 14 coins (you have 8)",required=14,balance=8))
+        } }
+        render("coin_jar_offline") { preview(Panel.Coins) }
+    }
+    @Test fun preferences() {
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        render("settings_portrait",height=1850) { preview(tab=Tab.Settings) }
+        render("settings_landscape",1024,1240) { preview(tab=Tab.Settings) }
+    }
+    @Test fun preferencesBeforePermission()=render("settings_permission_small",320,2160,Theme.COTTAGE) { preview(tab=Tab.Settings) }
 
     private fun chapter(chapter:Chapter,file:String?,width:Int=390,height:Int=1030,theme:Theme=Theme.STORYBOOK,about:String?=null,
         data:Memories=book,totals:ActionStats?=stats,tapped:Tapped?=null,error:String?=null,scale:Float=1f) =
@@ -419,7 +456,7 @@ private fun sample(kid:KidSummary=mochi):Family {
     @Test fun compact() {
         render(null,320,626) { preview() }
         render(null,720,360) { preview() }
-        render(null,320,540,inspect=::checkSpecies) { AdoptScreen(false,null,{}, {}) }
+        render(null,320,540,inspect=::checkSpecies) { AdoptScreen(false,null,{},Catalog.bundled(LocalContext.current)::nature) {} }
         render(null,320,560,theme=Theme.STICKERBOOK) { preview(Panel.Clothes) }
         render(null,840,450) { preview(Panel.Play) }
     }

@@ -1,0 +1,5 @@
+<!-- Status bars only use the alpha, so the eyes and the smile are holes. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="@color/icing" android:pathData="M2.6,7.4a3.5,3.5 0,1 0,7 0a3.5,3.5 0,1 0,-7 0M14.4,7.4a3.5,3.5 0,1 0,7 0a3.5,3.5 0,1 0,-7 0"/>
+    <path android:fillColor="@color/icing" android:fillType="evenOdd" android:pathData="M12,6C17.4,6 21,9.4 21,14C21,18.8 17,21 12,21C7,21 3,18.8 3,14C3,9.4 6.6,6 12,6ZM6.9,13.4a1.5,1.7 0,1 0,3 0a1.5,1.7 0,1 0,-3 0M14.1,13.4a1.5,1.7 0,1 0,3 0a1.5,1.7 0,1 0,-3 0M9.7,16.4Q12,17.4 14.3,16.4Q13.6,18.9 12,18.9Q10.4,18.9 9.7,16.4Z"/>
+</vector>

@@ -12,8 +12,34 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 
-class ApiError(val status: Int, val code: String, val detail: String, cause: Throwable? = null) :
-    IOException(detail, cause)
+class ApiError(
+    val status: Int,
+    val code: String,
+    val detail: String,
+    cause: Throwable? = null,
+    /** What it would have cost and what's in the jar, for `insufficient_coins`. */
+    val required: Int? = null,
+    val balance: Int? = null,
+    /** False only when nothing was written, so the server can't have acted on it. */
+    val sent: Boolean = true,
+) : IOException(detail, cause)
+
+/** Asked right before a request is written, on OkHttp's thread. Saying no keeps it from being sent at all. */
+private class Gate(private val claim: () -> Boolean) {
+    @Volatile var passed = false
+        private set
+
+    fun pass() {
+        if (!claim()) throw IOException("Somebody else is already sending this.")
+        passed = true
+    }
+}
+
+// Runs once there's a working connection. Until then every failure, even a timeout, is harmless.
+private val doorway = Interceptor { chain ->
+    chain.request().tag(Gate::class.java)?.pass()
+    chain.proceed(chain.request())
+}
 
 fun normalizeUrl(input: String): String {
     val trimmed = input.trim().trimEnd('/')
@@ -46,12 +72,13 @@ internal val transport =
 class KinlingApiClient(
     server: String,
     private val token: String? = null,
-    private val http: OkHttpClient = transport,
+    http: OkHttpClient = transport,
 ) {
+    private val http = http.newBuilder().addNetworkInterceptor(doorway).build()
     private val base = normalizeUrl(server) + "/api/v1"
 
     // Care has already been applied when the server starts composing its reply.
-    internal val careHttp = http.newBuilder()
+    internal val careHttp = this.http.newBuilder()
         .readTimeout(75, TimeUnit.SECONDS)
         .callTimeout(95, TimeUnit.SECONDS)
         .retryOnConnectionFailure(false)
@@ -76,12 +103,15 @@ class KinlingApiClient(
         body: JSONObject? = null,
         public: Boolean = false,
         params: Map<String, String?> = emptyMap(),
+        claim: () -> Boolean = { true },
     ): T {
+        val gate = Gate(claim)
         val url = (base + path).toHttpUrlOrNull()!!.newBuilder()
         for ((key, value) in params) if (value != null) url.addQueryParameter(key, value)
         val builder =
             Request.Builder()
                 .url(url.build())
+                .tag(Gate::class.java, gate)
                 .method(method, body?.toString()?.toRequestBody("application/json".toMediaType()))
         if (!public)
             builder.header(
@@ -102,6 +132,7 @@ class KinlingApiClient(
                                 "unreachable",
                                 "Couldn’t reach your household. Check the address and connection.",
                                 e,
+                                sent = gate.passed,
                             )
                         )
                     }
@@ -144,6 +175,8 @@ class KinlingApiClient(
             status,
             code?.takeIf { it.isNotBlank() } ?: "http_error",
             message?.takeIf { it.isNotBlank() } ?: "Server returned $status. Please try again.",
+            required = (error?.opt("required") as? Number)?.toInt(),
+            balance = (error?.opt("balance") as? Number)?.toInt(),
         )
     }
 
@@ -202,8 +235,8 @@ class KinlingApiClient(
     // The server defines the catalog keys and option shapes dynamically.
     suspend fun catalog() = request("/catalog", { it })
 
-    suspend fun interact(kidId: String, fields: Interaction) =
-        request("/kids/${id(kidId)}/interact", Wire::interaction, "POST", fields.json())
+    suspend fun interact(kidId: String, fields: Interaction, claim: () -> Boolean = { true }) =
+        request("/kids/${id(kidId)}/interact", Wire::interaction, "POST", fields.json(), claim = claim)
 
     suspend fun memories(kidId: String) = request("/kids/${id(kidId)}/memories", Wire::memories)
 
@@ -251,6 +284,13 @@ class KinlingApiClient(
             Wire::journal,
             params = mapOf("limit" to limit.toString(), "before_id" to beforeId),
         )
+
+    /** New in 1.2, like [earn]. An older server answers 404. */
+    suspend fun wallet() = request("/wallet", Wire::wallet)
+
+    /** [claim] is asked at the last moment before sending, when it's still certain that nothing was paid. */
+    suspend fun earn(run: EarnRequest, claim: () -> Boolean = { true }) =
+        request("/wallet/earn", Wire::earned, "POST", run.json(), claim = claim)
 
     suspend fun widget(kidId: String? = null) =
         request("/widget", Wire::widget, params = mapOf("kid_id" to kidId))

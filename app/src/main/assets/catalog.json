@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "foods": [
     {
       "id": "honey_pancakes",
@@ -17,7 +17,13 @@
       "xp": 6,
       "pose": "eat",
       "room": "kitchen",
-      "doodle_tag": "pancake"
+      "doodle_tag": "pancake",
+      "cost": 10,
+      "suited_species": [
+        "panda",
+        "bear"
+      ],
+      "unsuited_species": []
     },
     {
       "id": "berry_yogurt_bowl",
@@ -35,7 +41,14 @@
       "xp": 6,
       "pose": "eat",
       "room": "kitchen",
-      "doodle_tag": "berries"
+      "doodle_tag": "berries",
+      "cost": 10,
+      "suited_species": [
+        "fox",
+        "bear",
+        "bat"
+      ],
+      "unsuited_species": []
     },
     {
       "id": "bamboo_dumplings",
@@ -52,7 +65,13 @@
       "xp": 6,
       "pose": "eat",
       "room": "kitchen",
-      "doodle_tag": "dumpling"
+      "doodle_tag": "dumpling",
+      "cost": 14,
+      "suited_species": [
+        "panda",
+        "red_panda"
+      ],
+      "unsuited_species": []
     },
     {
       "id": "warm_cocoa_marshmallows",
@@ -70,7 +89,10 @@
       "xp": 6,
       "pose": "eat",
       "room": "kitchen",
-      "doodle_tag": "cocoa"
+      "doodle_tag": "cocoa",
+      "cost": 12,
+      "suited_species": [],
+      "unsuited_species": []
     },
     {
       "id": "crunchy_veggie_sticks",
@@ -87,7 +109,15 @@
       "xp": 6,
       "pose": "eat",
       "room": "kitchen",
-      "doodle_tag": "carrot"
+      "doodle_tag": "carrot",
+      "cost": 8,
+      "suited_species": [
+        "bunny",
+        "chinchilla"
+      ],
+      "unsuited_species": [
+        "snake"
+      ]
     },
     {
       "id": "midnight_warm_milk",
@@ -105,7 +135,13 @@
       "xp": 6,
       "pose": "eat",
       "room": "kitchen",
-      "doodle_tag": "milk"
+      "doodle_tag": "milk",
+      "cost": 8,
+      "suited_species": [
+        "kitten",
+        "puppy"
+      ],
+      "unsuited_species": []
     },
     {
       "id": "peach_toast",
@@ -123,7 +159,12 @@
       "xp": 6,
       "pose": "eat",
       "room": "kitchen",
-      "doodle_tag": "peach"
+      "doodle_tag": "peach",
+      "cost": 8,
+      "suited_species": [
+        "froglet"
+      ],
+      "unsuited_species": []
     },
     {
       "id": "star_pasta",
@@ -141,7 +182,306 @@
       "xp": 6,
       "pose": "eat",
       "room": "kitchen",
-      "doodle_tag": "star"
+      "doodle_tag": "star",
+      "cost": 12,
+      "suited_species": [
+        "puppy"
+      ],
+      "unsuited_species": []
+    },
+    {
+      "id": "sweet_fig_nectar",
+      "label": "Sweet Fig Nectar",
+      "action_type": "feed",
+      "accepted_action_types": [
+        "feed"
+      ],
+      "description": "Figs cooked down until the spoon stands up by itself.",
+      "needs_effect": {
+        "hunger": 28,
+        "comfort": 8,
+        "hygiene": -5
+      },
+      "xp": 6,
+      "pose": "eat",
+      "room": "kitchen",
+      "doodle_tag": "fig",
+      "cost": 14,
+      "suited_species": [
+        "bear",
+        "bat"
+      ],
+      "unsuited_species": []
+    },
+    {
+      "id": "mango_slices",
+      "label": "Mango Slices",
+      "action_type": "feed",
+      "accepted_action_types": [
+        "feed"
+      ],
+      "description": "Sunny, slippery, and gone before the plate lands.",
+      "needs_effect": {
+        "hunger": 26,
+        "energy": 6,
+        "hygiene": -5
+      },
+      "xp": 6,
+      "pose": "eat",
+      "room": "kitchen",
+      "doodle_tag": "mango",
+      "cost": 10,
+      "suited_species": [
+        "red_panda",
+        "bat"
+      ],
+      "unsuited_species": []
+    },
+    {
+      "id": "timothy_hay_biscuits",
+      "label": "Timothy Hay Biscuits",
+      "action_type": "feed",
+      "accepted_action_types": [
+        "feed"
+      ],
+      "description": "Baked crunchy, and they smell like a whole summer meadow.",
+      "needs_effect": {
+        "hunger": 30,
+        "curiosity": 3
+      },
+      "xp": 6,
+      "pose": "eat",
+      "room": "kitchen",
+      "doodle_tag": "biscuit",
+      "cost": 8,
+      "suited_species": [
+        "bunny",
+        "chinchilla"
+      ],
+      "unsuited_species": [
+        "snake",
+        "fox",
+        "kitten",
+        "penguin",
+        "otter",
+        "froglet"
+      ]
+    },
+    {
+      "id": "crisp_apple_chips",
+      "label": "Crisp Apple Chips",
+      "action_type": "feed",
+      "accepted_action_types": [
+        "feed"
+      ],
+      "description": "Thin as paper and loud as thunder.",
+      "needs_effect": {
+        "hunger": 22,
+        "energy": 6
+      },
+      "xp": 6,
+      "pose": "eat",
+      "room": "kitchen",
+      "doodle_tag": "apple",
+      "cost": 8,
+      "suited_species": [
+        "red_panda",
+        "bunny",
+        "chinchilla"
+      ],
+      "unsuited_species": []
+    },
+    {
+      "id": "warm_egg_custard",
+      "label": "Warm Egg Custard",
+      "action_type": "feed",
+      "accepted_action_types": [
+        "feed"
+      ],
+      "description": "Wobbles when you walk past it. Served exactly warm.",
+      "needs_effect": {
+        "hunger": 32,
+        "comfort": 10
+      },
+      "xp": 6,
+      "pose": "eat",
+      "room": "kitchen",
+      "doodle_tag": "custard",
+      "cost": 14,
+      "suited_species": [
+        "fox",
+        "snake"
+      ],
+      "unsuited_species": []
+    },
+    {
+      "id": "sun_broth",
+      "label": "Sun Broth",
+      "action_type": "feed",
+      "accepted_action_types": [
+        "feed"
+      ],
+      "description": "Golden and gentle, and left in the window until it's just right.",
+      "needs_effect": {
+        "hunger": 26,
+        "comfort": 12
+      },
+      "xp": 6,
+      "pose": "eat",
+      "room": "kitchen",
+      "doodle_tag": "soup",
+      "cost": 12,
+      "suited_species": [
+        "kitten",
+        "snake"
+      ],
+      "unsuited_species": []
+    },
+    {
+      "id": "clover_carrot_muffins",
+      "label": "Clover & Carrot Muffins",
+      "action_type": "feed",
+      "accepted_action_types": [
+        "feed"
+      ],
+      "description": "Green specks, orange specks, crumbs in every whisker.",
+      "needs_effect": {
+        "hunger": 32,
+        "energy": 4,
+        "hygiene": -3
+      },
+      "xp": 6,
+      "pose": "eat",
+      "room": "kitchen",
+      "doodle_tag": "muffin",
+      "cost": 12,
+      "suited_species": [
+        "bunny"
+      ],
+      "unsuited_species": [
+        "snake"
+      ]
+    },
+    {
+      "id": "salmon_bites",
+      "label": "Salmon Bites",
+      "action_type": "feed",
+      "accepted_action_types": [
+        "feed"
+      ],
+      "description": "Little pink cubes that vanish one by one.",
+      "needs_effect": {
+        "hunger": 38,
+        "comfort": 4
+      },
+      "xp": 6,
+      "pose": "eat",
+      "room": "kitchen",
+      "doodle_tag": "fish",
+      "cost": 18,
+      "suited_species": [
+        "kitten",
+        "penguin",
+        "otter"
+      ],
+      "unsuited_species": [
+        "bunny",
+        "chinchilla"
+      ]
+    },
+    {
+      "id": "clam_puffs",
+      "label": "Clam Puffs",
+      "action_type": "feed",
+      "accepted_action_types": [
+        "feed"
+      ],
+      "description": "Puffy little pillows with the sea hidden inside.",
+      "needs_effect": {
+        "hunger": 32,
+        "curiosity": 6
+      },
+      "xp": 6,
+      "pose": "eat",
+      "room": "kitchen",
+      "doodle_tag": "clam",
+      "cost": 16,
+      "suited_species": [
+        "otter"
+      ],
+      "unsuited_species": [
+        "bunny",
+        "chinchilla"
+      ]
+    },
+    {
+      "id": "chilly_fish_pops",
+      "label": "Chilly Fish Pops",
+      "action_type": "feed",
+      "accepted_action_types": [
+        "feed"
+      ],
+      "description": "A popsicle. Made of fish. Somebody is thrilled.",
+      "needs_effect": {
+        "hunger": 30,
+        "energy": 8
+      },
+      "xp": 6,
+      "pose": "eat",
+      "room": "kitchen",
+      "doodle_tag": "popsicle",
+      "cost": 14,
+      "suited_species": [
+        "penguin"
+      ],
+      "unsuited_species": [
+        "bunny",
+        "chinchilla",
+        "snake"
+      ]
+    },
+    {
+      "id": "pond_berry_jelly",
+      "label": "Pond Berry Jelly",
+      "action_type": "feed",
+      "accepted_action_types": [
+        "feed"
+      ],
+      "description": "Green, jiggly, and possibly looking back at you.",
+      "needs_effect": {
+        "hunger": 26,
+        "curiosity": 8,
+        "hygiene": -4
+      },
+      "xp": 6,
+      "pose": "eat",
+      "room": "kitchen",
+      "doodle_tag": "jelly",
+      "cost": 10,
+      "suited_species": [
+        "froglet"
+      ],
+      "unsuited_species": []
+    },
+    {
+      "id": "plain_toast",
+      "label": "Warm Toast & Water",
+      "action_type": "feed",
+      "accepted_action_types": [
+        "feed"
+      ],
+      "description": "Nothing fancy. Warm, crunchy, and always there.",
+      "needs_effect": {
+        "hunger": 20,
+        "comfort": 2
+      },
+      "xp": 4,
+      "pose": "eat",
+      "room": "kitchen",
+      "doodle_tag": "toast",
+      "cost": 0,
+      "suited_species": [],
+      "unsuited_species": []
     }
   ],
   "bath_routines": [
@@ -161,7 +501,21 @@
       "xp": 6,
       "pose": "splash",
       "room": "bath",
-      "doodle_tag": "bubbles"
+      "doodle_tag": "bubbles",
+      "cost": 10,
+      "suited_species": [
+        "panda",
+        "red_panda",
+        "fox",
+        "bunny",
+        "bear",
+        "kitten",
+        "puppy",
+        "bat"
+      ],
+      "unsuited_species": [
+        "chinchilla"
+      ]
     },
     {
       "id": "rubber_duck_splash",
@@ -180,7 +534,17 @@
       "xp": 7,
       "pose": "splash",
       "room": "bath",
-      "doodle_tag": "duck"
+      "doodle_tag": "duck",
+      "cost": 12,
+      "suited_species": [
+        "penguin",
+        "otter",
+        "froglet"
+      ],
+      "unsuited_species": [
+        "chinchilla",
+        "snake"
+      ]
     },
     {
       "id": "warm_towel_burrito",
@@ -197,7 +561,20 @@
       "xp": 5,
       "pose": "cuddle",
       "room": "bath",
-      "doodle_tag": "towel"
+      "doodle_tag": "towel",
+      "cost": 10,
+      "suited_species": [
+        "panda",
+        "red_panda",
+        "fox",
+        "bunny",
+        "bear",
+        "kitten",
+        "puppy",
+        "bat",
+        "snake"
+      ],
+      "unsuited_species": []
     },
     {
       "id": "brush_teeth_fur",
@@ -214,7 +591,91 @@
       "xp": 5,
       "pose": "idle",
       "room": "bath",
-      "doodle_tag": "toothbrush"
+      "doodle_tag": "toothbrush",
+      "cost": 8,
+      "suited_species": [
+        "panda",
+        "red_panda",
+        "fox",
+        "bunny",
+        "bear",
+        "kitten",
+        "puppy",
+        "bat"
+      ],
+      "unsuited_species": []
+    },
+    {
+      "id": "dust_bath",
+      "label": "Velvet Dust Bath",
+      "action_type": "bath",
+      "accepted_action_types": [
+        "bath"
+      ],
+      "description": "A bowl of the softest dust, and a roll in it until everything goes poof.",
+      "needs_effect": {
+        "hygiene": 42,
+        "comfort": 8,
+        "energy": -3
+      },
+      "xp": 6,
+      "pose": "bounce",
+      "room": "bath",
+      "doodle_tag": "dust",
+      "cost": 12,
+      "suited_species": [
+        "chinchilla"
+      ],
+      "unsuited_species": [
+        "snake",
+        "otter",
+        "penguin",
+        "froglet"
+      ]
+    },
+    {
+      "id": "warm_mist_soak",
+      "label": "Warm Mist & Towel Soak",
+      "action_type": "bath",
+      "accepted_action_types": [
+        "bath"
+      ],
+      "description": "A warm cloud to lie in, and a damp towel waiting at the end.",
+      "needs_effect": {
+        "hygiene": 38,
+        "comfort": 14
+      },
+      "xp": 6,
+      "pose": "cuddle",
+      "room": "bath",
+      "doodle_tag": "mist",
+      "cost": 12,
+      "suited_species": [
+        "snake"
+      ],
+      "unsuited_species": [
+        "chinchilla"
+      ]
+    },
+    {
+      "id": "simple_rinse",
+      "label": "Gentle Washcloth Wipe",
+      "action_type": "bath",
+      "accepted_action_types": [
+        "bath"
+      ],
+      "description": "Warm cloth, quick wipe, done before anyone can argue.",
+      "needs_effect": {
+        "hygiene": 24,
+        "comfort": 2
+      },
+      "xp": 4,
+      "pose": "idle",
+      "room": "bath",
+      "doodle_tag": "washcloth",
+      "cost": 0,
+      "suited_species": [],
+      "unsuited_species": []
     }
   ],
   "sleep_routines": [
@@ -233,7 +694,14 @@
       "xp": 5,
       "pose": "sleep",
       "room": "nursery",
-      "doodle_tag": "quilt"
+      "doodle_tag": "quilt",
+      "cost": 0,
+      "suited_species": [
+        "panda",
+        "bear",
+        "penguin"
+      ],
+      "unsuited_species": []
     },
     {
       "id": "bedtime_story",
@@ -251,7 +719,13 @@
       "xp": 7,
       "pose": "cuddle",
       "room": "nursery",
-      "doodle_tag": "book"
+      "doodle_tag": "book",
+      "cost": 0,
+      "suited_species": [
+        "red_panda",
+        "fox"
+      ],
+      "unsuited_species": []
     },
     {
       "id": "lullaby_hum",
@@ -268,7 +742,15 @@
       "xp": 5,
       "pose": "sleep",
       "room": "nursery",
-      "doodle_tag": "music"
+      "doodle_tag": "music",
+      "cost": 0,
+      "suited_species": [
+        "puppy",
+        "otter",
+        "froglet",
+        "chinchilla"
+      ],
+      "unsuited_species": []
     },
     {
       "id": "nightlight_check",
@@ -285,7 +767,62 @@
       "xp": 5,
       "pose": "sleep",
       "room": "nursery",
-      "doodle_tag": "moon"
+      "doodle_tag": "moon",
+      "cost": 0,
+      "suited_species": [
+        "bunny"
+      ],
+      "unsuited_species": []
+    },
+    {
+      "id": "upside_down_roost",
+      "label": "Cozy Hanging Blanket Roost",
+      "action_type": "sleep",
+      "accepted_action_types": [
+        "sleep",
+        "comfort"
+      ],
+      "description": "A blanket over the rail, just right for seeing the room the wrong way up.",
+      "needs_effect": {
+        "comfort": 16,
+        "energy": 6
+      },
+      "xp": 5,
+      "pose": "cuddle",
+      "room": "nursery",
+      "doodle_tag": "roost",
+      "cost": 0,
+      "suited_species": [
+        "bat"
+      ],
+      "unsuited_species": []
+    },
+    {
+      "id": "sun_basking_blanket",
+      "label": "Warm Sunbeam Blanket",
+      "action_type": "sleep",
+      "accepted_action_types": [
+        "sleep",
+        "comfort"
+      ],
+      "description": "The warm patch on the floor, and a blanket that has been lying in it all morning.",
+      "needs_effect": {
+        "comfort": 18,
+        "energy": 8
+      },
+      "xp": 5,
+      "pose": "cuddle",
+      "room": "nursery",
+      "doodle_tag": "sun",
+      "cost": 0,
+      "suited_species": [
+        "kitten",
+        "snake"
+      ],
+      "unsuited_species": [
+        "bat",
+        "penguin"
+      ]
     },
     {
       "id": "gentle_wake_up",
@@ -302,7 +839,10 @@
       "xp": 3,
       "pose": "wave",
       "room": "nursery",
-      "doodle_tag": "sun"
+      "doodle_tag": "sun",
+      "cost": 0,
+      "suited_species": [],
+      "unsuited_species": []
     }
   ],
   "play": [
@@ -323,7 +863,10 @@
       "xp": 8,
       "pose": "idle",
       "room": "nursery",
-      "doodle_tag": "teacup"
+      "doodle_tag": "teacup",
+      "cost": 10,
+      "suited_species": [],
+      "unsuited_species": []
     },
     {
       "id": "hide_and_seek",
@@ -341,7 +884,10 @@
       "xp": 8,
       "pose": "peek",
       "room": "nursery",
-      "doodle_tag": "curtain"
+      "doodle_tag": "curtain",
+      "cost": 0,
+      "suited_species": [],
+      "unsuited_species": []
     }
   ],
   "minigames": [
@@ -362,7 +908,10 @@
       "xp": 7,
       "pose": "peek",
       "room": "nursery",
-      "doodle_tag": "hands"
+      "doodle_tag": "hands",
+      "cost": 0,
+      "suited_species": [],
+      "unsuited_species": []
     },
     {
       "id": "block_tower",
@@ -380,7 +929,10 @@
       "xp": 7,
       "pose": "think",
       "room": "nursery",
-      "doodle_tag": "blocks"
+      "doodle_tag": "blocks",
+      "cost": 0,
+      "suited_species": [],
+      "unsuited_species": []
     },
     {
       "id": "music_jam",
@@ -399,7 +951,10 @@
       "xp": 7,
       "pose": "bounce",
       "room": "nursery",
-      "doodle_tag": "music"
+      "doodle_tag": "music",
+      "cost": 0,
+      "suited_species": [],
+      "unsuited_species": []
     },
     {
       "id": "star_catch",
@@ -418,7 +973,10 @@
       "xp": 7,
       "pose": "bounce",
       "room": "nursery",
-      "doodle_tag": "star"
+      "doodle_tag": "star",
+      "cost": 0,
+      "suited_species": [],
+      "unsuited_species": []
     }
   ],
   "art_and_learning": [
@@ -439,7 +997,10 @@
       "xp": 7,
       "pose": "draw",
       "room": "nursery",
-      "doodle_tag": "star"
+      "doodle_tag": "star",
+      "cost": 10,
+      "suited_species": [],
+      "unsuited_species": []
     },
     {
       "id": "chalk_dinosaurs",
@@ -457,7 +1018,10 @@
       "xp": 7,
       "pose": "draw",
       "room": "backyard",
-      "doodle_tag": "dinosaur"
+      "doodle_tag": "dinosaur",
+      "cost": 8,
+      "suited_species": [],
+      "unsuited_species": []
     },
     {
       "id": "paper_cranes",
@@ -475,7 +1039,10 @@
       "xp": 7,
       "pose": "think",
       "room": "nursery",
-      "doodle_tag": "crane"
+      "doodle_tag": "crane",
+      "cost": 8,
+      "suited_species": [],
+      "unsuited_species": []
     },
     {
       "id": "teach_new_word",
@@ -493,7 +1060,10 @@
       "xp": 8,
       "pose": "think",
       "room": "nursery",
-      "doodle_tag": "letters"
+      "doodle_tag": "letters",
+      "cost": 0,
+      "suited_species": [],
+      "unsuited_species": []
     },
     {
       "id": "curious_question",
@@ -510,7 +1080,10 @@
       "xp": 8,
       "pose": "think",
       "room": "nursery",
-      "doodle_tag": "question"
+      "doodle_tag": "question",
+      "cost": 0,
+      "suited_species": [],
+      "unsuited_species": []
     }
   ],
   "adventures": [
@@ -531,7 +1104,10 @@
       "xp": 9,
       "pose": "splash",
       "room": "backyard",
-      "doodle_tag": "puddle"
+      "doodle_tag": "puddle",
+      "cost": 0,
+      "suited_species": [],
+      "unsuited_species": []
     },
     {
       "id": "cloud_watching",
@@ -550,7 +1126,10 @@
       "xp": 8,
       "pose": "think",
       "room": "backyard",
-      "doodle_tag": "cloud"
+      "doodle_tag": "cloud",
+      "cost": 0,
+      "suited_species": [],
+      "unsuited_species": []
     },
     {
       "id": "blanket_fort",
@@ -569,7 +1148,10 @@
       "xp": 9,
       "pose": "peek",
       "room": "nursery",
-      "doodle_tag": "fort"
+      "doodle_tag": "fort",
+      "cost": 12,
+      "suited_species": [],
+      "unsuited_species": []
     },
     {
       "id": "stargazing",
@@ -587,7 +1169,10 @@
       "xp": 9,
       "pose": "think",
       "room": "backyard",
-      "doodle_tag": "moon"
+      "doodle_tag": "moon",
+      "cost": 12,
+      "suited_species": [],
+      "unsuited_species": []
     },
     {
       "id": "shiny_pebble_hunt",
@@ -605,7 +1190,10 @@
       "xp": 9,
       "pose": "peek",
       "room": "backyard",
-      "doodle_tag": "pebble"
+      "doodle_tag": "pebble",
+      "cost": 0,
+      "suited_species": [],
+      "unsuited_species": []
     }
   ],
   "comfort_actions": [
@@ -623,7 +1211,10 @@
       "xp": 5,
       "pose": "cuddle",
       "room": null,
-      "doodle_tag": "heart"
+      "doodle_tag": "heart",
+      "cost": 0,
+      "suited_species": [],
+      "unsuited_species": []
     },
     {
       "id": "forehead_kiss",
@@ -639,7 +1230,10 @@
       "xp": 4,
       "pose": "cuddle",
       "room": null,
-      "doodle_tag": "heart"
+      "doodle_tag": "heart",
+      "cost": 0,
+      "suited_species": [],
+      "unsuited_species": []
     },
     {
       "id": "hold_favorite_plushie",
@@ -656,7 +1250,10 @@
       "xp": 5,
       "pose": "cuddle",
       "room": null,
-      "doodle_tag": "plushie"
+      "doodle_tag": "plushie",
+      "cost": 0,
+      "suited_species": [],
+      "unsuited_species": []
     },
     {
       "id": "soothe_bad_dream",
@@ -672,7 +1269,10 @@
       "xp": 6,
       "pose": "cuddle",
       "room": "nursery",
-      "doodle_tag": "moon"
+      "doodle_tag": "moon",
+      "cost": 0,
+      "suited_species": [],
+      "unsuited_species": []
     }
   ],
   "egg_care": [
@@ -690,7 +1290,10 @@
       "xp": 8,
       "pose": "cuddle",
       "room": "nursery",
-      "doodle_tag": "egg"
+      "doodle_tag": "egg",
+      "cost": 0,
+      "suited_species": [],
+      "unsuited_species": []
     },
     {
       "id": "hum_to_egg",
@@ -706,7 +1309,10 @@
       "xp": 8,
       "pose": "cuddle",
       "room": "nursery",
-      "doodle_tag": "music"
+      "doodle_tag": "music",
+      "cost": 0,
+      "suited_species": [],
+      "unsuited_species": []
     },
     {
       "id": "blanket_nest",
@@ -722,7 +1328,10 @@
       "xp": 8,
       "pose": "cuddle",
       "room": "nursery",
-      "doodle_tag": "nest"
+      "doodle_tag": "nest",
+      "cost": 0,
+      "suited_species": [],
+      "unsuited_species": []
     }
   ],
   "egg_action_types": [
@@ -741,6 +1350,35 @@
         "Sits down to think, and sometimes forgets to get back up",
         "Rolls sideways instead of walking when happy",
         "Holds snacks with both paws, very seriously"
+      ],
+      "species_profile": {
+        "sleep_schedule": "diurnal",
+        "bath_style": "bubble",
+        "care_tip": "Loves bamboo snacks and cozy night sleep",
+        "loved_foods": [
+          "bamboo_dumplings",
+          "honey_pancakes"
+        ]
+      },
+      "loved_baths": [
+        "bubble_cloud_bath",
+        "warm_towel_burrito",
+        "brush_teeth_fur"
+      ],
+      "loved_rest": [
+        "tuck_in_quilt"
+      ],
+      "lively_hours": [
+        [
+          7,
+          21
+        ]
+      ],
+      "sleepy_hours": [
+        [
+          21,
+          7
+        ]
       ]
     },
     {
@@ -752,6 +1390,36 @@
         "Stands up with both arms in the air when startled",
         "Uses the stripy tail as a blanket, scarf and hiding place",
         "Prefers to be slightly higher up than everyone else"
+      ],
+      "species_profile": {
+        "sleep_schedule": "diurnal",
+        "bath_style": "bubble",
+        "care_tip": "Mango, a high perch, and lights out after dark",
+        "loved_foods": [
+          "mango_slices",
+          "bamboo_dumplings",
+          "crisp_apple_chips"
+        ]
+      },
+      "loved_baths": [
+        "bubble_cloud_bath",
+        "warm_towel_burrito",
+        "brush_teeth_fur"
+      ],
+      "loved_rest": [
+        "bedtime_story"
+      ],
+      "lively_hours": [
+        [
+          7,
+          21
+        ]
+      ],
+      "sleepy_hours": [
+        [
+          21,
+          7
+        ]
       ]
     },
     {
@@ -763,6 +1431,35 @@
         "Hides small treasures and forgets where",
         "Tippy-taps in a circle before good news",
         "Hears a snack wrapper from three rooms away"
+      ],
+      "species_profile": {
+        "sleep_schedule": "nocturnal",
+        "bath_style": "bubble",
+        "care_tip": "Up to something after dark. Warm custard helps",
+        "loved_foods": [
+          "warm_egg_custard",
+          "berry_yogurt_bowl"
+        ]
+      },
+      "loved_baths": [
+        "bubble_cloud_bath",
+        "warm_towel_burrito",
+        "brush_teeth_fur"
+      ],
+      "loved_rest": [
+        "bedtime_story"
+      ],
+      "lively_hours": [
+        [
+          19,
+          5
+        ]
+      ],
+      "sleepy_hours": [
+        [
+          9,
+          16
+        ]
       ]
     },
     {
@@ -774,6 +1471,37 @@
         "Does one enormous twisty hop when delighted",
         "Thumps a foot when something is unfair",
         "Ears tell the truth even when the mouth doesn't"
+      ],
+      "species_profile": {
+        "sleep_schedule": "diurnal",
+        "bath_style": "bubble",
+        "care_tip": "Crunchy greens by day, a nightlight by night",
+        "loved_foods": [
+          "clover_carrot_muffins",
+          "timothy_hay_biscuits",
+          "crisp_apple_chips",
+          "crunchy_veggie_sticks"
+        ]
+      },
+      "loved_baths": [
+        "bubble_cloud_bath",
+        "warm_towel_burrito",
+        "brush_teeth_fur"
+      ],
+      "loved_rest": [
+        "nightlight_check"
+      ],
+      "lively_hours": [
+        [
+          7,
+          21
+        ]
+      ],
+      "sleepy_hours": [
+        [
+          21,
+          7
+        ]
       ]
     },
     {
@@ -785,6 +1513,36 @@
         "Gives hugs with entire body weight",
         "Gets sleepy the moment a blanket appears",
         "Growls at soup until it cools down"
+      ],
+      "species_profile": {
+        "sleep_schedule": "diurnal",
+        "bath_style": "bubble",
+        "care_tip": "Sweet things, heavy hugs and early nights",
+        "loved_foods": [
+          "honey_pancakes",
+          "sweet_fig_nectar",
+          "berry_yogurt_bowl"
+        ]
+      },
+      "loved_baths": [
+        "bubble_cloud_bath",
+        "warm_towel_burrito",
+        "brush_teeth_fur"
+      ],
+      "loved_rest": [
+        "tuck_in_quilt"
+      ],
+      "lively_hours": [
+        [
+          7,
+          21
+        ]
+      ],
+      "sleepy_hours": [
+        [
+          21,
+          7
+        ]
       ]
     },
     {
@@ -796,6 +1554,44 @@
         "Pushes things off tables to see what happens",
         "Kneads sleeves when content",
         "Pretends falling over was the plan"
+      ],
+      "species_profile": {
+        "sleep_schedule": "crepuscular",
+        "bath_style": "bubble",
+        "care_tip": "Catnaps all day, zoomies at dusk and dawn",
+        "loved_foods": [
+          "salmon_bites",
+          "midnight_warm_milk",
+          "sun_broth"
+        ]
+      },
+      "loved_baths": [
+        "bubble_cloud_bath",
+        "warm_towel_burrito",
+        "brush_teeth_fur"
+      ],
+      "loved_rest": [
+        "sun_basking_blanket"
+      ],
+      "lively_hours": [
+        [
+          5,
+          8
+        ],
+        [
+          17,
+          20
+        ]
+      ],
+      "sleepy_hours": [
+        [
+          11,
+          15
+        ],
+        [
+          23,
+          4
+        ]
       ]
     },
     {
@@ -807,6 +1603,35 @@
         "Wags so hard the back half comes too",
         "Brings you a sock as a present",
         "Tilts head further the more confusing it gets"
+      ],
+      "species_profile": {
+        "sleep_schedule": "diurnal",
+        "bath_style": "bubble",
+        "care_tip": "Run all day, warm milk, sleep all night",
+        "loved_foods": [
+          "star_pasta",
+          "midnight_warm_milk"
+        ]
+      },
+      "loved_baths": [
+        "bubble_cloud_bath",
+        "warm_towel_burrito",
+        "brush_teeth_fur"
+      ],
+      "loved_rest": [
+        "lullaby_hum"
+      ],
+      "lively_hours": [
+        [
+          7,
+          21
+        ]
+      ],
+      "sleepy_hours": [
+        [
+          21,
+          7
+        ]
       ]
     },
     {
@@ -818,6 +1643,33 @@
         "Presents people with pebbles, ceremonially",
         "Belly-slides across any smooth floor",
         "Waddles faster when trying to look calm"
+      ],
+      "species_profile": {
+        "sleep_schedule": "diurnal",
+        "bath_style": "splash",
+        "care_tip": "Splashy baths and cold fish. Keep it cool",
+        "loved_foods": [
+          "chilly_fish_pops",
+          "salmon_bites"
+        ]
+      },
+      "loved_baths": [
+        "rubber_duck_splash"
+      ],
+      "loved_rest": [
+        "tuck_in_quilt"
+      ],
+      "lively_hours": [
+        [
+          7,
+          21
+        ]
+      ],
+      "sleepy_hours": [
+        [
+          21,
+          7
+        ]
       ]
     },
     {
@@ -829,6 +1681,33 @@
         "Holds hands while napping so nobody floats away",
         "Keeps one special rock in an armpit pocket",
         "Turns every bath into a water park"
+      ],
+      "species_profile": {
+        "sleep_schedule": "diurnal",
+        "bath_style": "splash",
+        "care_tip": "Every bath is a party. Bring clams",
+        "loved_foods": [
+          "clam_puffs",
+          "salmon_bites"
+        ]
+      },
+      "loved_baths": [
+        "rubber_duck_splash"
+      ],
+      "loved_rest": [
+        "lullaby_hum"
+      ],
+      "lively_hours": [
+        [
+          7,
+          21
+        ]
+      ],
+      "sleepy_hours": [
+        [
+          21,
+          7
+        ]
       ]
     },
     {
@@ -840,6 +1719,152 @@
         "Loves rain the way others love sunshine",
         "Goes completely still, then BOING",
         "Collects interesting leaves and names them"
+      ],
+      "species_profile": {
+        "sleep_schedule": "diurnal",
+        "bath_style": "splash",
+        "care_tip": "Splash baths, pond jelly and a hum at night",
+        "loved_foods": [
+          "pond_berry_jelly",
+          "peach_toast"
+        ]
+      },
+      "loved_baths": [
+        "rubber_duck_splash"
+      ],
+      "loved_rest": [
+        "lullaby_hum"
+      ],
+      "lively_hours": [
+        [
+          7,
+          21
+        ]
+      ],
+      "sleepy_hours": [
+        [
+          21,
+          7
+        ]
+      ]
+    },
+    {
+      "id": "bat",
+      "label": "Bat",
+      "tagline": "Folds up small, hangs up high, wakes up late.",
+      "natural_spark": "dreamy",
+      "quirks": [
+        "Has important conversations upside down",
+        "Wraps both wings around whatever it loves",
+        "Finds the fruit bowl in the dark by clicking at it"
+      ],
+      "species_profile": {
+        "sleep_schedule": "nocturnal",
+        "bath_style": "bubble",
+        "care_tip": "Sleeps by day, hangs upside down, lives for figs",
+        "loved_foods": [
+          "sweet_fig_nectar",
+          "mango_slices",
+          "berry_yogurt_bowl"
+        ]
+      },
+      "loved_baths": [
+        "bubble_cloud_bath",
+        "warm_towel_burrito",
+        "brush_teeth_fur"
+      ],
+      "loved_rest": [
+        "upside_down_roost"
+      ],
+      "lively_hours": [
+        [
+          19,
+          5
+        ]
+      ],
+      "sleepy_hours": [
+        [
+          9,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "chinchilla",
+      "label": "Chinchilla",
+      "tagline": "A cloud with opinions and very fast feet.",
+      "natural_spark": "chaotic",
+      "quirks": [
+        "Bounces off the wall in the middle of a sentence",
+        "Turns every snack around once before the first crunch",
+        "Puffs up to twice the size when offended"
+      ],
+      "species_profile": {
+        "sleep_schedule": "nocturnal",
+        "bath_style": "dust",
+        "care_tip": "Dust baths, never water. Up and bouncing all night",
+        "loved_foods": [
+          "timothy_hay_biscuits",
+          "crisp_apple_chips",
+          "crunchy_veggie_sticks"
+        ]
+      },
+      "loved_baths": [
+        "dust_bath"
+      ],
+      "loved_rest": [
+        "lullaby_hum"
+      ],
+      "lively_hours": [
+        [
+          19,
+          5
+        ]
+      ],
+      "sleepy_hours": [
+        [
+          9,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "snake",
+      "label": "Snake",
+      "tagline": "One long hug with a very small face.",
+      "natural_spark": "gentle",
+      "quirks": [
+        "Ties into a bow when shy",
+        "Tastes the air before answering",
+        "Always knows where the warm patch on the floor is"
+      ],
+      "species_profile": {
+        "sleep_schedule": "basker",
+        "bath_style": "mist",
+        "care_tip": "Warm mist, warm broth, warm sunbeam. Seldom hungry",
+        "loved_foods": [
+          "warm_egg_custard",
+          "sun_broth"
+        ]
+      },
+      "loved_baths": [
+        "warm_towel_burrito",
+        "warm_mist_soak"
+      ],
+      "loved_rest": [
+        "sun_basking_blanket"
+      ],
+      "lively_hours": [
+        [
+          10,
+          17
+        ]
+      ],
+      "sleepy_hours": [
+        [
+          20,
+          7
+        ]
       ]
     }
   ],

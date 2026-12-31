@@ -14,6 +14,24 @@ enum class Species {
     penguin,
     otter,
     froglet,
+    bat,
+    chinchilla,
+    snake,
+}
+
+/** When a species is naturally up and about. */
+enum class SleepSchedule {
+    diurnal,
+    nocturnal,
+    crepuscular,
+    basker,
+}
+
+enum class BathStyle {
+    bubble,
+    dust,
+    mist,
+    splash,
 }
 
 enum class Coat {
@@ -179,6 +197,50 @@ data class Needs(
     val curiosity: Double,
 )
 
+/** How a species likes to be looked after. Null on a kid means the server is older than 1.2. */
+data class SpeciesProfile(
+    val sleepSchedule: SleepSchedule,
+    val bathStyle: BathStyle,
+    val careTip: String,
+    val lovedFoods: List<String>,
+)
+
+/** What an alert asks for. The server's own words stay on the alert, whatever it calls the kind. */
+enum class CareNeed {
+    Bath,
+    Tummy,
+    Sleep,
+    Cuddle,
+    Hatch,
+    Play,
+    Note,
+    Other,
+}
+
+data class CareAlert(val kind: String, val urgency: String, val title: String, val body: String) {
+    val need
+        get() =
+            when (kind) {
+                "bath", "dust_bath", "mist_bath", "hygiene", "messy" -> CareNeed.Bath
+                "feed", "food", "hunger", "hungry", "tummy" -> CareNeed.Tummy
+                "sleep", "sleepy", "energy", "bedtime", "nap", "rest" -> CareNeed.Sleep
+                "comfort", "cuddle", "cuddles", "clingy", "hug", "lonely" -> CareNeed.Cuddle
+                "hatch", "egg", "egg_ready", "ready_to_hatch" -> CareNeed.Hatch
+                "play", "curiosity", "bored" -> CareNeed.Play
+                "note", "notes", "fridge_note" -> CareNeed.Note
+                else -> CareNeed.Other
+            }
+
+    /** Lower comes first. An urgency we've never heard of sits in the middle. */
+    val rank
+        get() =
+            when (urgency) {
+                "now", "urgent", "high", "critical" -> 0
+                "low", "later", "gentle", "info" -> 2
+                else -> 1
+            }
+}
+
 data class KidSummary(
     val id: String,
     val name: String,
@@ -200,9 +262,16 @@ data class KidSummary(
     val lastInteractionAt: String?,
     val lastParentName: String?,
     val createdAt: String,
+    val speciesProfile: SpeciesProfile? = null,
+    val careAlerts: List<CareAlert> = emptyList(),
 )
 
-data class Nursery(val kids: List<KidSummary>, val householdName: String)
+/** A server older than 1.2 has no wallet, so its coins are null and everything is free. */
+data class Nursery(
+    val kids: List<KidSummary>,
+    val householdName: String,
+    val householdCoins: Int? = null,
+)
 
 data class Personality(
     val warmth: Double,
@@ -294,7 +363,23 @@ data class InteractionResponse(
     val stageUp: StageUp?,
     val journalEntry: JournalEntry,
     val llmUsed: Boolean,
+    val householdCoins: Int? = null,
+    val coinsDelta: Int = 0,
 )
+
+/** Coins found or spent. Sources stay strings, since care and new games can add their own. */
+data class WalletEvent(
+    val id: String,
+    val parentName: String,
+    val delta: Int,
+    val source: String,
+    val detail: String,
+    val createdAt: String,
+)
+
+data class WalletState(val coins: Int, val recent: List<WalletEvent>)
+
+data class EarnResponse(val coins: Int, val earned: Int, val capped: Boolean, val note: String)
 
 data class ParentMemory(
     val id: String,
@@ -405,6 +490,10 @@ data class WidgetSnapshot(
     val unreadNotesCount: Int,
     val lastParentName: String?,
     val updatedAt: String,
+    val householdCoins: Int? = null,
+    // The server trims these to the two most pressing.
+    val careAlerts: List<CareAlert> = emptyList(),
+    val speciesProfile: SpeciesProfile? = null,
 )
 
 sealed interface Event {
@@ -416,6 +505,14 @@ sealed interface Event {
         Event
 
     data class Note(val kidId: String, val targetParentId: String, val note: FridgeNote) : Event
+
+    data class Wallet(
+        val coins: Int,
+        val delta: Int,
+        val parentName: String,
+        val source: String,
+        val detail: String,
+    ) : Event
 
     data class Presence(val onlineParentIds: List<String>) : Event
 
@@ -482,6 +579,23 @@ data class Interaction(
             .put("option_id", optionId)
             .put("message", message)
             .put("minigame_result", result?.json())
+}
+
+/** The server works out the payout. It never takes our word for a number of coins. */
+data class EarnRequest(
+    val source: String,
+    val mode: String,
+    val score: Int,
+    val durationSeconds: Int,
+    val kidId: String? = null,
+) {
+    fun json() =
+        JSONObject()
+            .put("source", source)
+            .put("mode", mode)
+            .put("score", score)
+            .put("duration_seconds", durationSeconds)
+            .put("kid_id", kidId)
 }
 
 data class MemoryFields(

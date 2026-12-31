@@ -19,8 +19,8 @@ android {
         applicationId = namespace
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
     }
     buildTypes.getByName("release") {
         isMinifyEnabled = true
@@ -50,6 +50,8 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.maxHeapSize = "1536m"
+            // Suites share nothing, so they can run side by side. Gradle's worker limit still applies.
+            it.maxParallelForks = (Runtime.getRuntime().availableProcessors() / 4).coerceIn(1, 4)
             it.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
             it.environment.remove("KINLING_SIGNING_SECRET")
             val folder = if (it.name == "testDebugUnitTest") "screenshots" else "screenshots-${it.name}"

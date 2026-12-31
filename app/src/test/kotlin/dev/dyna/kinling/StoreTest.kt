@@ -1,7 +1,7 @@
 package dev.dyna.kinling
 
 import dev.dyna.kinling.art.Motion
-import dev.dyna.kinling.data.KinlingStore
+import dev.dyna.kinling.data.*
 import dev.dyna.kinling.net.*
 import dev.dyna.kinling.ui.theme.Theme
 import org.junit.*
@@ -12,7 +12,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
-class StoreTest {
+class StoreTest : TidyLooper() {
     @Test
     fun sessionAndOfflineSnapshotAreClearedTogether() {
         fun store() = KinlingStore(RuntimeEnvironment.getApplication())
@@ -39,6 +39,54 @@ class StoreTest {
             assertNull(nursery)
             assertEquals(Theme.COTTAGE, theme)
         }
+    }
+
+    @Test
+    fun alertAndTouchChoicesOutliveTheApp() {
+        fun store() = KinlingStore(RuntimeEnvironment.getApplication())
+        with(store()) {
+            assertTrue(alerts && haptics)
+            assertEquals(QuietHours.TEN_TO_EIGHT, quietHours)
+            assertTrue(muted.isEmpty())
+            alert(false)
+            touch(false)
+            rest(QuietHours.OFF)
+            mute(AlertTopic.SLEEP, true)
+            mute(AlertTopic.NOTES, true)
+            mute(AlertTopic.SLEEP, false)
+        }
+        with(store()) {
+            assertFalse(alerts || haptics)
+            assertEquals(QuietHours.OFF, quietHours)
+            assertEquals(setOf(AlertTopic.NOTES), muted)
+        }
+    }
+
+    /** Two equal rounds are still two rounds, and each can be claimed by one sender only. */
+    @Test
+    fun owedRoundsAreClaimedOneByOne() {
+        fun store() = KinlingStore(RuntimeEnvironment.getApplication())
+        val run = EarnRequest("star_catch", "minigame", 7, 15, "k1")
+        val other = run.copy(score = 2)
+        with(store()) {
+            signIn("nursery.example", sessionFixture())
+            owe(run)
+            bank(run)
+            bank(run)
+            bank(other)
+            assertNull(untold)
+        }
+        assertEquals(listOf(run, run, other), store().owed)
+        assertNull(store().untold)
+        with(store()) {
+            assertTrue(claim(run))
+            assertEquals("On disk before it's sent", listOf(run, other), store().owed)
+            assertTrue(claim(run))
+            assertFalse(claim(run))
+            assertEquals(listOf(other), store().owed)
+            signOut()
+        }
+        assertTrue("Somebody else's nursery owes nothing", store().owed.isEmpty())
     }
 
     private fun sessionFixture() = session

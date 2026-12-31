@@ -92,18 +92,22 @@ private fun KidPainter.tail() {
             if (animal == Species.kitten) stroke("M100,41 L106,30 M90,75 L96,68", dark, 19f)
         }
         Species.bunny -> oval(60f, 66f, 25f, 25f, P.icing, rim)
+        Species.chinchilla -> cloudTail()
         else -> Unit
     }
 }
 
+internal fun KidPainter.pack() {
+    box(-88f, 12f, 63f, 68f, 18f, P.caramel, rim)
+    box(-93f, 39f, 26f, 35f, 6f, P.toast, rim)
+    dash(-85f, 16f, -85f, 35f, P.milk, 5f)
+    box(-96f, 3f, 45f, 14f, 7f, sage, rim)
+}
+
 internal fun KidPainter.body() {
     if (!baby) tail()
-    if (gear == Accessory.explorer_pack) {
-        box(-88f, 12f, 63f, 68f, 18f, P.caramel, rim)
-        box(-93f, 39f, 26f, 35f, 6f, P.toast, rim)
-        dash(-85f, 16f, -85f, 35f, P.milk, 5f)
-        box(-96f, 3f, 45f, 14f, 7f, sage, rim)
-    }
+    if (animal == Species.bat) wings(tailUp)
+    if (gear == Accessory.explorer_pack) pack()
     if (baby) {
         shape("M-74,16 Q-66,-2 0,0 Q66,-2 74,16 Q78,101 0,105 Q-78,101 -74,16Z", sky, rim)
         shape("M-69,14 Q21,35 53,82 Q-5,136 -58,74Z", sage, rim)
@@ -127,7 +131,8 @@ internal fun KidPainter.body() {
             shader = traits.fur,
         )
         oval(0f, 49f, 37f, 29f, P.milk, shader = traits.fleece)
-        if (toddler) {
+        if (animal == Species.chinchilla && toddler) ruff()
+        else if (toddler) {
             stroke("M-16,51 L-10,56 L-4,51 M5,51 L11,56 L17,51", fade(P.toast, 115), 2.7f)
             stroke("M-6,61 L0,66 L6,61", fade(P.toast, 115), 2.7f)
         }
@@ -149,13 +154,14 @@ internal fun KidPainter.body() {
 }
 
 internal fun KidPainter.paws() {
-    if (gear == Accessory.cozy_scarf) {
+    // A snake's chin rests lower, and there's less neck to go around.
+    if (gear == Accessory.cozy_scarf) at(0f, if (snake) (if (sleepy) 17f else 9f) else 0f, if (snake && !baby) .84f else 1f, 1f) {
         shape("M-60,8 Q-24,20 -15,73 L-44,79 Q-39,48 -60,25Z", P.coral, rim)
         stroke("M-39,60 L-23,55 M-48,16 Q0,48 48,16", rim, 25f)
         stroke("M-39,60 L-23,55 M-48,16 Q0,48 48,16", P.coral, 18f)
         stroke("M-42,65 L-22,59 M-22,26 L-25,39 M4,26 V40 M27,22 L32,34", butter, 5f)
     }
-    if (gear == Accessory.explorer_pack) both { dash(43f, 19f, 37f, 53f, P.caramel, 8f) }
+    if (gear == Accessory.explorer_pack && (!snake || baby)) both { dash(43f, 19f, 37f, 53f, P.caramel, 8f) }
     val holding =
         pose == Pose.cuddle ||
             pose == Pose.eat ||
@@ -184,6 +190,7 @@ internal fun KidPainter.paws() {
                 }
             }
         }
+    if (snake) return // The tail does the rest.
     for (i in -1..1 step 2) at(0f, 0f, i.toFloat(), 1f) {
         val up =
             !sleepy &&

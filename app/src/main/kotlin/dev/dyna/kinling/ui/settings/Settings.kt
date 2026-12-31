@@ -8,7 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -17,6 +17,7 @@ import dev.dyna.kinling.audio.Cue
 import dev.dyna.kinling.net.*
 import dev.dyna.kinling.ui.*
 import dev.dyna.kinling.ui.connect.*
+import dev.dyna.kinling.ui.nursery.feel
 import dev.dyna.kinling.ui.theme.*
 import dev.dyna.kinling.widget.*
 
@@ -24,6 +25,7 @@ import dev.dyna.kinling.widget.*
 internal fun Settings(home:Family,wide:Boolean,silence:()->Unit,time:Daylight) {
     val p=palette
     val context=LocalContext.current
+    val view=LocalView.current
     val store=home.store
     val parent=home.me
     var edit by remember { mutableStateOf(false) }
@@ -88,8 +90,14 @@ internal fun Settings(home:Family,wide:Boolean,silence:()->Unit,time:Daylight) {
                         Pill("On",store.sound) { store.audio(true); home.sound(Cue.Chime) }
                         Pill("Quiet",!store.sound) { store.audio(false); silence() }
                     }
+                    Wrap {
+                        Text("Vibration",style=type.labelLarge,modifier=Modifier.padding(top=12.dp,bottom=12.dp,end=7.dp))
+                        Pill("On",store.haptics) { store.touch(true); view.feel(Cue.Perfect) }
+                        Pill("Off",!store.haptics) { store.touch(false) }
+                    }
                 }
             }
+            if(!split) CareAlerts(home)
             Paper(color=p.sky) {
                 Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Text("Home screen widget",style=type.titleLarge)
@@ -108,6 +116,7 @@ internal fun Settings(home:Family,wide:Boolean,silence:()->Unit,time:Daylight) {
             }
         }
         val household: @Composable ColumnScope.()->Unit = {
+            if(split) CareAlerts(home)
             Paper {
                 Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                     Text(store.nursery?.householdName ?: home.session.householdName,style=type.titleLarge)

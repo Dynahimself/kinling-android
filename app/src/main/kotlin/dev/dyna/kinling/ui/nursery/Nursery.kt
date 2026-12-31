@@ -57,7 +57,8 @@ internal fun NurseryScreen(home: Family,kid: KidSummary,wide: Boolean,time: Dayl
                 Column(Modifier.weight(1f).verticalScroll(scroll).padding(vertical=7.dp),verticalArrangement=spacing) {
                     Header(home,kid)
                     // Whatever a tall phone has left once every button fits. Shorter ones scroll anyway.
-                    StageView(home,kid,(if(pinDock) height*.295f else maxOf(height*.25f,height-571.dp)).coerceIn(155.dp,325.dp),time,covered)
+                    val controls = if(home.shortage!=null || kid.pressing!=null) 634.dp else 571.dp
+                    StageView(home,kid,(if(pinDock) height*.295f else maxOf(height*.25f,height-controls)).coerceIn(155.dp,325.dp),time,covered)
                     CareBody(home,kid,covered,pinDock)
                 }
                 if(pinDock) Box(Modifier.padding(vertical=5.dp)) { Dock(home) }
@@ -81,27 +82,24 @@ internal fun KidPicker(home: Family, kid: KidSummary) {
 @Composable
 private fun Header(home: Family,kid: KidSummary) {
     val p = palette
-    val status = home.status()
-    val many=home.kids.size>1
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-    val underName = maxWidth < 335.dp || status=="Reconnecting" || kid.name.length>10
+    val narrow = maxWidth < 335.dp
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
         Column(Modifier.weight(1f)) {
-            if(many) KidPicker(home,kid)
-            else {
-                Text(kid.name,style=if(kid.name.length>10) type.titleLarge else type.headlineMedium)
-                if(underName) Tag(status, if(status=="Online") p.sage else p.peach)
-            }
+            if(home.kids.size>1) KidPicker(home,kid)
+            else Text(kid.name,style=if(kid.name.length>8 || narrow) type.titleLarge else type.headlineMedium)
         }
-        if(!many && !underName) Tag(status, if(status=="Online") p.sage else p.peach)
+        CoinPill(home)
         Row(Modifier.heightIn(min=46.dp).clip(CircleShape).background(if(kid.unreadNotesCount>0) p.rose else p.card)
+            .border(p.borderWidth,p.edge,CircleShape)
             .clickable(role=Role.Button) { home.error=null; home.panel=Panel.Notes }
             .semantics { contentDescription="Fridge notes, ${kid.unreadNotesCount} unread" }
             .padding(horizontal=9.dp),verticalAlignment=Alignment.CenterVertically) {
             Doodle("bell",Modifier.size(26.dp))
             if (kid.unreadNotesCount > 0) Text(kid.unreadNotesCount.toString(),style=type.labelMedium)
         }
-        Pill("+ Adopt",false,compact=true,enabled=!home.busy,ground=p.butter) { home.error=null; home.adopting=true }
+        Pill(if(narrow) "+" else "+ Adopt",false,if(narrow) Modifier.widthIn(min=46.dp).semantics { contentDescription="Adopt" } else Modifier,
+            compact=true,enabled=!home.busy,ground=p.card) { home.error=null; home.adopting=true }
     }
     }
 }
@@ -139,8 +137,9 @@ private fun StageView(home: Family,kid: KidSummary,height: Dp,time: Daylight,cov
             }, if(covered) frozen else null)
             Tag(if(pet) "Hee hee!" else if(kid.isSleeping) "Asleep" else kid.mood.label(),
                 p.card,if (kid.isSleeping) "moon" else "heart",Modifier.padding(10.dp))
-            if(home.kids.size>1) Tag(home.status(),if(home.connection==Connection.Live) p.sage else p.peach,
+            Tag(home.status(),if(home.connection==Connection.Live) p.sage else p.peach,
                 modifier=Modifier.align(Alignment.BottomStart).padding(9.dp))
+            kid.speciesProfile?.let { RhythmChip(it,Modifier.align(Alignment.BottomEnd).padding(9.dp)) }
             Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(46.dp).clip(CircleShape).background(p.butter)
                 .clickable(enabled=!home.busy,role=Role.Button) { home.error=null; home.panel=Panel.Clothes }
                 .semantics { contentDescription="Wardrobe" },contentAlignment=Alignment.Center) { Doodle("crown") }
@@ -167,6 +166,10 @@ private fun CareBody(home: Family,kid: KidSummary,covered: Boolean,pinDock:Boole
     val voice = home.speech
     val egg = kid.stage == Stage.egg
     val thought = voice?.text ?: kid.widgetThought
+    val shortage = home.shortage
+    val alert = kid.pressing.takeUnless { home.thinking }
+    if (shortage != null) ShortagePrompt(home,shortage)
+    else if (alert != null) AlertBanner(home,kid,alert)
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp,22.dp,22.dp,22.dp)).background(p.card)
         .border(p.borderWidth,p.edge,RoundedCornerShape(5.dp,22.dp,22.dp,22.dp)).padding(horizontal=13.dp,vertical=10.dp)
         .semantics { liveRegion=LiveRegionMode.Polite },verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -192,7 +195,7 @@ private fun CareBody(home: Family,kid: KidSummary,covered: Boolean,pinDock:Boole
         Feedback(home.syncError)
         BackLink("Refresh nursery") { home.refresh() }
     }
-    if (!covered) Feedback(home.error)
+    if (!covered && shortage == null) Feedback(home.error)
     NeedsStrip(kid.needs)
     FamilyLine(home,kid)
     if (egg) {

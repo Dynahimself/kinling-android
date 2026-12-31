@@ -1,5 +1,6 @@
 package dev.dyna.kinling
 
+import android.view.KeyEvent
 import androidx.compose.ui.semantics.*
 import dev.dyna.kinling.net.*
 import java.time.Duration
@@ -164,9 +165,10 @@ class FamilyInteractionTest : ActivityHarness() {
                 "block_tower" -> {
                     val board="Play. Tap to drop a block. Keep the next one over the stack."
                     click(board)
-                    advance(800)
+                    // Until the swing is all the way on the other side.
+                    advance(2550)
                     click(board)
-                    advance(1750)
+                    advance(2300)
                 }
                 else -> {
                     val board=item("Play. Tap the drifting stars. How many can we gather in 15 seconds?")
@@ -174,7 +176,7 @@ class FamilyInteractionTest : ActivityHarness() {
                     advance(15200)
                 }
             }
-            click("Tell Mochi about it")
+            click("Tell Mochi!")
             item("Did minigame together")
             val result=actions.last().getJSONObject("minigame_result")
             assertEquals(game,result.getString("game"))
@@ -189,9 +191,9 @@ class FamilyInteractionTest : ActivityHarness() {
         click(label)
         click("Start playing")
     }
-    /** Two seconds in, the block swings back over the cushion. */
+    /** A second or two in, the block swings back over the cushion. */
     private fun dropFirst() {
-        advance(1900)
+        advance(1250)
         touch(tower)
         advance(500)
         item("1 / 9 blocks")
@@ -225,6 +227,29 @@ class FamilyInteractionTest : ActivityHarness() {
         advance(600)
         item("1 / 9 blocks")
         item("One more?")
+    }
+
+    @Test fun spaceDropsABlockAndArrowsReachForStars() {
+        launch()
+        focus()
+        play("Block Tower")
+        advance(1250)
+        press(KeyEvent.KEYCODE_SPACE)
+        advance(500)
+        item("1 / 9 blocks")
+        click("Close")
+        play("Star Catch")
+        advance(300)
+        val ways=listOf(KeyEvent.KEYCODE_DPAD_UP,KeyEvent.KEYCODE_DPAD_UP,KeyEvent.KEYCODE_DPAD_LEFT,KeyEvent.KEYCODE_DPAD_RIGHT,
+            KeyEvent.KEYCODE_DPAD_RIGHT,KeyEvent.KEYCODE_DPAD_LEFT,KeyEvent.KEYCODE_DPAD_DOWN,KeyEvent.KEYCODE_DPAD_DOWN)
+        item("0")
+        var presses=0
+        while(count("0")>0) {
+            check(presses<48) { "No star in reach" }
+            press(ways[presses++%ways.size])
+            press(KeyEvent.KEYCODE_ENTER)
+        }
+        shot("game_keyboard_portrait")
     }
 
     @Test fun frameHitchDoesNotSkipTheGame() {

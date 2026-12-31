@@ -1,12 +1,12 @@
 # Kinling
 
-Raise a little animal with someone you love. Warm an egg together, make honey pancakes, build a wobbly block tower and come back to a note on the fridge. No ads, coins, streaks or shops.
+Raise a little animal with someone you love. Warm an egg together, make honey pancakes, build a wobbly block tower and come back to a note on the fridge. No ads, nothing to buy with real money, and no daily streaks to keep up.
 
 Native Android 8+ and Waydroid. Choose Storybook, Stickerbook or Cottage, then pick how much motion and sound you want.
 
 <p>
   <img src="docs/screenshots/nursery_live_portrait.png" width="31%" alt="Mochi planning a star hunt over honey pancakes">
-  <img src="docs/screenshots/minigame_portrait.png" width="31%" alt="Catch smiling stars in the garden">
+  <img src="docs/screenshots/minigame_portrait.png" width="31%" alt="Catch smiling stars over the hills at dusk">
   <img src="docs/screenshots/scrapbook_notes_portrait.png" width="31%" alt="Fridge notes from Mochi about the day with Mama">
 </p>
 
@@ -20,6 +20,26 @@ Native Android 8+ and Waydroid. Choose Storybook, Stickerbook or Cottage, then p
 4. Adopt a kid, or meet the one your co-parent brought home. Tap the crown to dress them up. Accessories unlock through growth and family milestones.
 
 Anyone with the household password can pick a profile and read the scrapbook, so share it only with people you trust.
+
+## Thirteen animals, each with its own ways
+
+Panda, red panda, fox, bunny, bear, kitten, puppy, penguin, otter, froglet, bat, chinchilla and snake. The species matters: a bat is up at night and naps hanging upside down, a chinchilla wants dust and never water, and a snake likes a sunny blanket, warm mist and a slow supper. The adoption page tells you about each one, and care drawers mark what your kid loves.
+
+## One jar of coins
+
+The whole household shares one jar. Peek-a-Boo, Block Tower and Star Catch fill it, and special treats and baths cost a few coins. Toast, a simple rinse, sleep, cuddles and every game are always free, so an empty jar never leaves a kid hungry.
+
+Games work with touch, a mouse or a keyboard. Press Space or Enter to act and use the arrow keys to reach for stars.
+
+## Care alerts
+
+Kinling can knock when a kid needs a bath, gets really hungry, is ready for bed, wants a cuddle, is about to hatch or has left you a note. Tap an alert to go straight to that kid. It disappears once any parent has helped.
+
+The same need of the same kid never asks twice within three hours. Under **Settings → Care alerts** you can pick quiet hours, choose what may knock or turn alerts off. On Android 13 and later, tap **Allow notifications** there first.
+
+Alerts come from your own server, with no push service in between. The app listens live for about ten minutes after you leave it, and on Waydroid for as long as it runs. After that, Android checks roughly every 30 minutes for the kid you last had open.
+
+Species ways, coins and care alerts need kinling-server 1.2.
 
 ## One open family
 
@@ -37,7 +57,7 @@ Promises, keepsakes, highlights and shared memories need kinling-server 1.1. The
 
 ## Home screen widget
 
-The widget follows the kid selected in the nursery. Long-press the home screen, open Widgets and drag Kinling into place. Resize it from a square to a wide card and tap to return to that kid. Four dots show tummy, rest, cleanliness and comfort. A heart means there’s mail. The app updates the widget on visits and live changes. Android schedules background checks roughly every 30 minutes while a widget is pinned and you’re online.
+The widget follows the kid selected in the nursery. Long-press the home screen, open Widgets and drag Kinling into place. Resize it from a square to a wide card and tap to return to that kid. Four dots show tummy, rest, cleanliness and comfort. A heart means there’s mail. The app updates the widget on visits and live changes. Android checks in the background roughly every 30 minutes while a widget is pinned or care alerts are on, and you’re online.
 
 ![Square and wide widgets in all three themes](docs/screenshots/widget_preview_themes.png)
 

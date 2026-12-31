@@ -1,11 +1,13 @@
 package dev.dyna.kinling
 
+import android.app.NotificationManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.os.Looper
 import android.widget.RemoteViews
 import androidx.work.*
 import androidx.work.testing.*
+import dev.dyna.kinling.data.QuietHours
 import dev.dyna.kinling.net.*
 import dev.dyna.kinling.ui.theme.Theme
 import dev.dyna.kinling.widget.*
@@ -35,7 +37,7 @@ class CountingWidgetManager : ShadowAppWidgetManager() {
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[35],shadows=[CountingWidgetManager::class])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class WidgetRefreshTest {
+class WidgetRefreshTest : TidyLooper() {
     private val app get()=RuntimeEnvironment.getApplication() as KinlingApp
     private val server=MockWebServer()
     private val manager get()=AppWidgetManager.getInstance(app)
@@ -107,6 +109,32 @@ class WidgetRefreshTest {
         assertEquals(5,server.requestCount)
     }
 
+    @Test fun oneReplyServesTheWidgetAndTheAlerts() {
+        val shade=app.getSystemService(NotificationManager::class.java)
+        fun tags()=shade.activeNotifications.map { it.tag }
+        shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        signIn()
+        app.store.rest(QuietHours.OFF)
+        answer(mochi,"one")
+        tick()
+        answer(mochi.copy(careAlerts=listOf(dustBath)),"two")
+        assertEquals("Alerts and coins aren't in the picture",0,tick())
+        assertEquals(listOf("k1/Bath"),tags())
+        server.enqueue(MockResponse().setResponseCode(503))
+        tick()
+        assertEquals("Offline proves nothing",listOf("k1/Bath"),tags())
+        answer(mochi,"three")
+        tick()
+        assertTrue("A co-parent did it",tags().isEmpty())
+        answer(mochi.copy(careAlerts=listOf(hungry)),"four")
+        tick()
+        assertEquals(1,tags().size)
+        assertEquals("One call per check",5,server.requestCount)
+        server.enqueue(MockResponse().setResponseCode(401).setBody("""{"code":"invalid_token","detail":"Sign in"}"""))
+        tick()
+        assertTrue("A signed-out phone keeps nothing",tags().isEmpty())
+    }
+
     @Test fun launcherRequestsAlwaysDraw() {
         app.store.signOut()
         assertEquals(1,tick())
@@ -127,5 +155,12 @@ class WidgetRefreshTest {
         assertEquals(WorkInfo.State.ENQUEUED,background().state)
         provider.onDisabled(app)
         assertEquals(WorkInfo.State.CANCELLED,background().state)
+        signIn()
+        provider.onEnabled(app)
+        provider.onDisabled(app)
+        assertTrue("Alerts still need it",work.getWorkInfosForUniqueWork("kinling-background").get().any { it.state==WorkInfo.State.ENQUEUED })
+        app.store.alert(false)
+        provider.onDisabled(app)
+        assertTrue(work.getWorkInfosForUniqueWork("kinling-background").get().all { it.state==WorkInfo.State.CANCELLED })
     }
 }

@@ -14,17 +14,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
 import dev.dyna.kinling.Host
 import dev.dyna.kinling.art.*
 import dev.dyna.kinling.audio.*
 import dev.dyna.kinling.data.KinlingStore
 import dev.dyna.kinling.net.*
+import dev.dyna.kinling.notify.CareNotifier
 import dev.dyna.kinling.ui.adopt.AdoptScreen
 import dev.dyna.kinling.ui.connect.*
 import dev.dyna.kinling.ui.theme.*
 import dev.dyna.kinling.ui.theme.Pigment as P
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
 import androidx.compose.ui.platform.LocalContext
 import dev.dyna.kinling.data.Catalog
 import dev.dyna.kinling.ui.nursery.*
@@ -38,12 +39,21 @@ internal enum class Tab {
     Settings,
 }
 
+/** How long a phone keeps listening after the nursery is closed. */
+private const val LINGER = 10 * 60_000L
+
 @Composable
 fun KinlingRoot(store: KinlingStore, player: PcmPlayer, link: String? = null, consumed: () -> Unit = {}) {
     val context = LocalContext.current
     val sound: (Cue) -> Unit = { if (store.sound) player.play(it) }
     LaunchedEffect(store.widget, store.theme, store.session?.token) {
         Widgets.publish(context, store)
+    }
+    LaunchedEffect(store.session?.token, store.alerts) { Widgets.schedule(context, store) }
+    LaunchedEffect(Unit) {
+        // Collected rather than composed, because nothing is composed while another app is in front.
+        snapshotFlow { listOf(store.session?.token, store.nursery, store.alerts, store.quietHours, store.muted) }
+            .collect { CareNotifier.family(context, store) }
     }
     KinlingTheme(store.theme) {
         CompositionLocalProvider(LocalMotion provides store.motion) {
@@ -52,27 +62,36 @@ fun KinlingRoot(store: KinlingStore, player: PcmPlayer, link: String? = null, co
                 if (session == null) Connect(store, sound)
                 else key(session.token, store.server) {
                     val scope = rememberCoroutineScope()
-                    val home = remember { Family(store,session,scope,Catalog.bundled(context),sound) }
+                    val home = remember { Family(store,session,scope,Catalog.bundled(context),sound=sound) }
                     val lifecycle = LocalLifecycleOwner.current.lifecycle
                     val socket = remember { KinlingSocketClient(store.server, session.token) }
                     LaunchedEffect(lifecycle) {
-                        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                            home.refresh()
-                            launch {
+                        launch(start=CoroutineStart.UNDISPATCHED) { socket.events.collect(home::event) }
+                        launch {
+                            socket.state.collect {
+                                home.connection = it
+                                if (it == Connection.Unauthorized && home.active) store.signOut()
+                            }
+                        }
+                        var live: Job? = null
+                        lifecycle.currentStateFlow.map { it.isAtLeast(Lifecycle.State.RESUMED) }.distinctUntilChanged().collectLatest { here ->
+                            home.away = !here
+                            socket.resting = !here
+                            if (here) {
+                                // Always a new connection. The old one may have died in our pocket.
+                                live?.cancelAndJoin()
+                                home.refresh()
+                                live = this@LaunchedEffect.launch { socket.run() }
                                 try {
                                     home.catalog = Catalog.decode(home.api.catalog(),home.catalog)
                                 } catch (e: ApiError) {
                                     if (e.status == 401) home.fail(e)
                                 }
+                            } else if (!Host.waydroid) {
+                                // Long enough to notice a co-parent helping. After that the half-hourly check takes over.
+                                withContext(Dispatchers.Main) { delay(LINGER) }
+                                live?.cancel()
                             }
-                            launch(start=CoroutineStart.UNDISPATCHED) { socket.events.collect(home::event) }
-                            launch {
-                                socket.state.collect {
-                                    home.connection = it
-                                    if (it == Connection.Unauthorized && home.active) store.signOut()
-                                }
-                            }
-                            socket.run()
                         }
                     }
                     LaunchedEffect(link,store.nursery,home.busy) {
@@ -99,7 +118,7 @@ internal fun Household(home: Family, silence: () -> Unit = {}, time: Daylight = 
         AdoptScreen(home.busy,home.error,{
             home.adopting = false
             home.error = null
-        },home::adopt)
+        },home.catalog::nature,home::adopt)
         return
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {

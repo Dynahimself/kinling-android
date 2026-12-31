@@ -6,7 +6,7 @@ import androidx.compose.foundation.shape.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
@@ -45,10 +45,11 @@ internal fun NurseryOverlay(home: Family, kid: KidSummary,wide: Boolean) {
         game!=null -> BoxWithConstraints(Modifier.fillMaxSize()) {
             val availableHeight=maxHeight
             Sheet(home.catalog.option(game.name)?.label ?: game.label(),if(game==Game.star_catch) "star" else "blocks",wide,::close,game=true) {
-            MiniGame(game,kid,home.sound,availableHeight) { home.care(it.interaction()) }
+            MiniGame(home,game,kid,availableHeight)
             }
         }
         panel==Panel.Notes -> Sheet("Fridge notes","note",wide,::close) { Notes(home,kid) }
+        panel==Panel.Coins -> Sheet("Our coin jar","coin",wide,::close) { CoinJar(home) }
         panel==Panel.Clothes -> Sheet("Wardrobe","crown",wide,::close) { Wardrobe(home,kid) }
         panel!=null -> {
             val (title,icon)=when(panel) {
@@ -56,9 +57,11 @@ internal fun NurseryOverlay(home: Family, kid: KidSummary,wide: Boolean) {
                 Panel.Bath -> "Splish, splash!" to "bath"
                 Panel.Bedtime -> "Under the quilt" to "moon"
                 Panel.Play -> "Let’s play" to "play"
+                Panel.Cuddle -> "Come here, you" to "heart"
                 else -> "A cozy little nest" to "egg"
             }
-            Sheet(title,icon,wide,::close) { Activities(home,kid,panel) }
+            // Keyed, because one drawer can lead straight into another.
+            Sheet(title,icon,wide,::close) { key(panel) { Activities(home,kid,panel) } }
         }
     }
 }
@@ -70,7 +73,10 @@ private fun Activities(home: Family,kid: KidSummary,panel: Panel) {
         Panel.Food -> listOf("foods")
         Panel.Bath -> listOf("bath_routines")
         Panel.Bedtime -> listOf("sleep_routines")
-        Panel.Play -> listOf("minigames","play","art_and_learning","adventures","comfort_actions")
+        // An egg can't hear about it yet, but anyone may still play for the jar.
+        Panel.Play -> if(kid.stage==Stage.egg) listOf("minigames")
+            else listOf("minigames","play","art_and_learning","adventures","comfort_actions")
+        Panel.Cuddle -> listOf("comfort_actions")
         else -> listOf("egg_care","comfort_actions","sleep_routines")
     }
     val p=palette
@@ -91,6 +97,34 @@ private fun Activities(home: Family,kid: KidSummary,panel: Panel) {
             Pill(label,group==section,compact=true) { section=group }
         }
     }
+    val options=cat[section].filter {
+        (kid.stage!=Stage.egg || it.game!=null || it.action in listOf(Action.warm_egg,Action.story,Action.comfort,Action.chat)) &&
+            (it.action!=Action.wake || kid.isSleeping)
+    }.sortedBy {
+        // Never by what's affordable: rows mustn't trade places while the jar changes under a finger.
+        when {
+            it.action==Action.wake -> 0
+            it.suits(kid) -> 1
+            it.annoys(kid) || it.id=="music_jam" -> 4
+            it.cost==0 -> 2
+            else -> 3
+        }
+    }
+    val profile=kid.speciesProfile
+    if(profile!=null && panel in listOf(Panel.Food,Panel.Bath,Panel.Bedtime) && profile.careTip.isNotBlank())
+        Row(Modifier.semantics(mergeDescendants=true) {},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+            Doodle(if(panel==Panel.Bath) profile.bathStyle.motif else profile.sleepSchedule.motif,Modifier.size(32.dp))
+            Text(profile.careTip,style=type.labelLarge,modifier=Modifier.weight(1f))
+        }
+    val coins=home.coins
+    if(coins!=null && options.any { !home.affords(it) }) Paper(color=p.butter) {
+        Row(Modifier.padding(horizontal=12.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically,
+            horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+            Doodle("jar",Modifier.size(37.dp))
+            Text(if(coins==0) "The jar is empty. Everything free still works!" else "${coins(coins)} left. Everything free still works!",style=type.labelLarge,modifier=Modifier.weight(1f))
+            Pill("Play games to earn coins",true,Modifier.weight(1f),compact=true,enabled=!home.busy) { home.playForCoins() }
+        }
+    }
     if(section=="sleep_routines") {
         Field("Story theme (optional)",theme,"Choose one or make one up…") { if(it.length<=2000) theme=it }
         Wrap {
@@ -103,15 +137,15 @@ private fun Activities(home: Family,kid: KidSummary,panel: Panel) {
         Field(if(teach) "Word, question or idea" else "A note for ${kid.name} (optional)",
             note,if(teach) "Bumblebee" else "Made with love…") { if(it.length<=2000) note=it }
     }
-    val options=cat[section].filter {
-        (kid.stage!=Stage.egg || it.action in listOf(Action.warm_egg,Action.story,Action.comfort,Action.chat)) &&
-            (it.action!=Action.wake || kid.isSleeping)
-    }.sortedBy { if(it.action==Action.wake) 0 else if(it.id=="music_jam") 2 else 1 }
     for ((index,option) in options.withIndex()) {
         val game=option.game
         val shape=RoundedCornerShape(22.dp)
-        Row(Modifier.fillMaxWidth().clip(shape).background(p.card).border(p.borderWidth,p.edge,shape)
-            .clickable(enabled=!home.busy,role=Role.Button) {
+        val affordable=home.affords(option)
+        val loved=option.suits(kid)
+        Row(Modifier.fillMaxWidth().clip(shape).background(if(affordable) p.card else p.paper)
+            .border(p.borderWidth,if(loved && affordable) p.primary else p.edge,shape)
+            .semantics { if(!affordable) stateDescription="${option.cost-(coins ?: 0)} more coins to go" }
+            .clickable(enabled=!home.busy && affordable,role=Role.Button) {
                 if(game!=null) {
                     home.panel=null
                     home.game=game
@@ -124,19 +158,30 @@ private fun Activities(home: Family,kid: KidSummary,panel: Panel) {
                     home.care(option.interaction(message))
                 }
             }.padding(11.dp), verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(11.dp)) {
-            Box(Modifier.size(51.dp).background(p.tints[(index+4)%6],CircleShape),contentAlignment=Alignment.Center) {
-                Doodle(option.motif,Modifier.size(38.dp))
+            val dim=if(affordable) 1f else .5f
+            Box(Modifier.size(51.dp).alpha(dim).background(p.tints[(index+4)%6],CircleShape),contentAlignment=Alignment.Center) {
+                Doodle(option.icon,Modifier.size(38.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(option.label,style=type.titleMedium)
+                Text(option.label,style=type.titleMedium,color=if(affordable) p.ink else p.quiet)
                 Text(option.description,style=type.bodyMedium,color=p.quiet)
-                if(game!=null) Text(when(game) {
-                    Game.peek_a_boo -> "6 peeks"
-                    Game.star_catch -> "15 seconds"
-                    else -> "Up to 9 blocks"
-                },style=type.labelSmall,color=p.primary)
+                FlowRow(Modifier.padding(top=4.dp),horizontalArrangement=Arrangement.spacedBy(5.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                    if(loved) Tag("Loves this!",p.rose,"heart")
+                    if(option.annoys(kid)) Tag("Not a favorite",p.paper)
+                    if(coins!=null) when {
+                        game!=null -> Tag("Earns coins",p.butter,"coin")
+                        option.cost==0 -> Tag("Free",p.sage)
+                        affordable -> Tag(coins(option.cost),p.butter,"coin")
+                        else -> Tag("${coins(option.cost)} · ${option.cost-coins} to go",p.butter,"coin")
+                    }
+                    if(game!=null) Tag(when(game) {
+                        Game.peek_a_boo -> "6 peeks"
+                        Game.star_catch -> "15 seconds"
+                        else -> "Up to 9 blocks"
+                    },p.card)
+                }
             }
-            Text("›",style=type.headlineMedium,color=p.primary)
+            if(affordable) Text("›",style=type.headlineMedium,color=p.primary)
         }
     }
 }

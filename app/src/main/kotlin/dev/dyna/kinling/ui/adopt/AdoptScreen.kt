@@ -16,13 +16,20 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.dyna.kinling.Host
 import dev.dyna.kinling.art.*
+import dev.dyna.kinling.data.*
 import dev.dyna.kinling.net.*
 import dev.dyna.kinling.ui.*
 import dev.dyna.kinling.ui.theme.*
 import dev.dyna.kinling.ui.theme.Pigment as P
 
 @Composable
-fun AdoptScreen(busy: Boolean, error: String?, back: () -> Unit, submit: (Adopt) -> Unit) {
+internal fun AdoptScreen(
+    busy: Boolean,
+    error: String?,
+    back: () -> Unit,
+    nature: (Species) -> SpeciesProfile? = { null },
+    submit: (Adopt) -> Unit,
+) {
     val p = palette
     var name by rememberSaveable { mutableStateOf("") }
     var species by rememberSaveable { mutableStateOf(Species.panda) }
@@ -47,7 +54,7 @@ fun AdoptScreen(busy: Boolean, error: String?, back: () -> Unit, submit: (Adopt)
         val wide = Host.wide(maxWidth.value, maxHeight.value)
         val previewHeight =
             if (wide) (maxHeight * .65f).coerceAtMost(388.dp)
-            else (maxHeight * .217f).coerceAtMost(227.dp)
+            else (maxHeight * .205f).coerceAtMost(227.dp)
         val preview: @Composable (Modifier) -> Unit = { mod ->
             Column(mod, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
@@ -64,6 +71,7 @@ fun AdoptScreen(busy: Boolean, error: String?, back: () -> Unit, submit: (Adopt)
                         Modifier.fillMaxWidth().height(previewHeight),
                     )
                 }
+                nature(species)?.let { Nature(it) }
             }
         }
         val choices: @Composable (Modifier) -> Unit = { mod ->
@@ -156,6 +164,25 @@ fun AdoptScreen(busy: Boolean, error: String?, back: () -> Unit, submit: (Adopt)
                 choices(Modifier.weight(1f))
             }
         }
+    }
+}
+
+/** What living with this animal is really like, before anyone commits to it. */
+@Composable
+private fun Nature(profile: SpeciesProfile) {
+    val p = palette
+    Column(
+        Modifier.fillMaxWidth().padding(top = 3.dp).semantics(mergeDescendants = true) {
+            liveRegion = LiveRegionMode.Polite
+        },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Tag(profile.sleepSchedule.title, p.lavender, profile.sleepSchedule.motif)
+            Tag(profile.bathStyle.title, p.sky, profile.bathStyle.motif)
+        }
+        Text(profile.careTip, style = type.labelLarge, textAlign = TextAlign.Center)
     }
 }
 

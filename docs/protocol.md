@@ -9,8 +9,12 @@ All error responses return JSON: `{"detail": "human-readable message", "code": "
 
 ## 1. Domain Enums (Wire Values — Never Rename)
 
-- **Species (`species`)**:
-  `panda`, `red_panda`, `fox`, `bunny`, `bear`, `kitten`, `puppy`, `penguin`, `otter`, `froglet`
+- **Species (`species`)** (13):
+  `panda`, `red_panda`, `fox`, `bunny`, `bear`, `kitten`, `puppy`, `penguin`, `otter`, `froglet`, `bat`, `chinchilla`, `snake`
+- **Sleep Schedule (`sleep_schedule`)**:
+  `diurnal`, `nocturnal`, `crepuscular`, `basker`
+- **Bath Style (`bath_style`)**:
+  `bubble`, `dust`, `mist`, `splash`
 - **Coat / Color Variant (`coat`)**:
   `classic`, `cream`, `cinnamon`, `berry`, `sky`, `moss`
 - **Starting Spark (`spark`)**:
@@ -124,7 +128,7 @@ Returns updated `ParentSummary`.
 ## 3. Kids & Household Nursery
 
 ### `GET /api/v1/kids`
-Returns `{"kids": [KidSummary...], "household_name": "..."}`.
+Returns `{"kids": [KidSummary...], "household_name": "...", "household_coins": 120}`.
 
 `KidSummary`:
 ```json
@@ -154,9 +158,24 @@ Returns `{"kids": [KidSummary...], "household_name": "..."}`.
   "unread_notes_count": 1,
   "last_interaction_at": "2026-12-31T14:25:00Z",
   "last_parent_name": "Sam",
-  "created_at": "2026-12-28T10:00:00Z"
+  "created_at": "2026-12-28T10:00:00Z",
+  "species_profile": {
+    "sleep_schedule": "diurnal",
+    "bath_style": "bubble",
+    "care_tip": "Loves bamboo snacks and cozy night sleep",
+    "loved_foods": ["bamboo_dumplings", "honey_pancakes"]
+  },
+  "care_alerts": [
+    {
+      "kind": "bath",
+      "urgency": "soon",
+      "title": "Mochi needs a bath",
+      "body": "Sticky paws after playtime! Time for a warm bubble bath."
+    }
+  ]
 }
 ```
+(`household_coins`, `species_profile`, and `care_alerts` are additive v1.2 fields.)
 
 ### `POST /api/v1/kids`
 Adopt a new animal-kid (can start as an egg or hatch immediately).
@@ -296,10 +315,58 @@ Response `200` (`InteractionResponse`):
     "tool_effects": [...],
     "created_at": "2026-12-31T14:32:00Z"
   },
-  "llm_used": true
+  "llm_used": true,
+  "household_coins": 110,
+  "coins_delta": -10
 }
 ```
-(`stage_up` is `null` if no stage transition occurred.)
+(`stage_up` is `null` if no stage transition occurred. `household_coins` and `coins_delta` are additive v1.2 fields. If an option has `cost > 0` and the household has fewer coins, `/interact` returns `409` with `{"detail": "...", "code": "insufficient_coins", "required": 15, "balance": 8}`. Free essential options always have `cost: 0`.)
+
+---
+
+## 4B. Shared Household Wallet & Game Earnings (v1.2)
+
+Coins are shared across all parents in the household (zero real money, zero ads). Parents earn coins by playing Kinling mini-games (`peek_a_boo`, `block_tower`, `star_catch`) and integrated arcade games (`block`, `crystal`, `words`), and spend them on special meals, baths, crafts, and treats.
+
+### `GET /api/v1/wallet`
+Returns current shared coin balance and recent wallet activity:
+```json
+{
+  "coins": 145,
+  "recent": [
+    {
+      "id": "w_1",
+      "parent_name": "Alex",
+      "delta": 24,
+      "source": "block",
+      "detail": "Block · Flux (score 1420)",
+      "created_at": "2026-12-31T14:35:00Z"
+    }
+  ]
+}
+```
+
+### `POST /api/v1/wallet/earn`
+Credit shared household coins after completing an arcade or mini-game run. Server computes the fair payout deterministically from `(source, mode, score, duration_seconds)` with anti-abuse caps:
+Request:
+```json
+{
+  "source": "block" | "crystal" | "words" | "peek_a_boo" | "block_tower" | "star_catch",
+  "mode": "pure" | "classic" | "daily" | "zen" | "blitz" | "flux" | "arcane" | "cipher" | "minigame",
+  "score": 1420,
+  "duration_seconds": 95,
+  "kid_id": "k_123"
+}
+```
+Response `200`:
+```json
+{
+  "coins": 169,
+  "earned": 24,
+  "capped": false,
+  "note": "Earned 24 coins from Block (Flux)!"
+}
+```
 
 ---
 
@@ -443,9 +510,14 @@ Ultra-lightweight payload (<1 KB) for Android `AppWidgetProvider` / `WorkManager
   "needs": {"hunger": 82.0, "energy": 74.0, "hygiene": 91.0, "comfort": 88.0, "curiosity": 65.0},
   "unread_notes_count": 1,
   "last_parent_name": "Sam",
-  "updated_at": "2026-12-31T14:32:00Z"
+  "updated_at": "2026-12-31T14:32:00Z",
+  "household_coins": 145,
+  "care_alerts": [
+    {"kind": "bath", "urgency": "soon", "title": "Mochi needs a bath", "body": "Time for a warm bubble bath!"}
+  ]
 }
 ```
+(Widget payload MUST remain strictly `< 1024` bytes even with `care_alerts` — cap/trim alerts in `/widget` to at most the 2 highest-priority short alerts!)
 
 ---
 
@@ -457,6 +529,7 @@ Server broadcasts JSON frames to all connected parents in the household:
 - `{"type": "kid_updated", "payload": {"kid_id": "...", "kid": KidSummary}}`
 - `{"type": "interaction", "payload": {"kid_id": "...", "journal_entry": JournalEntry, "kid": KidSummary}}`
 - `{"type": "fridge_note", "payload": {"kid_id": "...", "target_parent_id": "...", "note": FridgeNote}}`
+- `{"type": "wallet_updated", "payload": {"coins": 169, "delta": 24, "parent_name": "Alex", "source": "block", "detail": "Block · Flux (score 1420)"}}`
 - `{"type": "parent_presence", "payload": {"online_parent_ids": [...]}}`
 - `{"type": "ping", "payload": {"ts": "..."}}`
 Client may send `{"type": "pong"}`.

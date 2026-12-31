@@ -20,6 +20,8 @@ internal fun <T> JSONObject.list(key: String, read: (JSONObject) -> T) =
 private fun <T> JSONObject.extra(key: String, read: (JSONObject) -> T) =
     if (isNull(key)) emptyList() else list(key, read)
 
+private fun JSONObject.number(key: String) = if (isNull(key)) null else getInt(key)
+
 private fun JSONObject.counts(key: String): Map<String, Int> =
     if (isNull(key)) emptyMap()
     else getJSONObject(key).run { keys().asSequence().associateWith { getInt(it) } }
@@ -79,6 +81,27 @@ object Wire {
             )
         }
 
+    /** A profile we can't read is the same as none: the kid still loads. */
+    fun profile(json: JSONObject?) =
+        json?.runCatching {
+            SpeciesProfile(
+                enum("sleep_schedule"),
+                enum("bath_style"),
+                optional("care_tip").orEmpty(),
+                if (isNull("loved_foods")) emptyList() else strings("loved_foods"),
+            )
+        }?.getOrNull()
+
+    private fun alert(json: JSONObject) =
+        with(json) {
+            CareAlert(
+                getString("kind"),
+                optional("urgency") ?: "soon",
+                getString("title"),
+                optional("body").orEmpty(),
+            )
+        }
+
     fun kid(json: JSONObject) =
         with(json) {
             KidSummary(
@@ -89,7 +112,7 @@ object Wire {
                 enum("spark"),
                 enum("stage"),
                 getInt("growth_xp"),
-                if (isNull("next_stage_xp")) null else getInt("next_stage_xp"),
+                number("next_stage_xp"),
                 enum("mood"),
                 enum("pose"),
                 enum("room"),
@@ -102,11 +125,49 @@ object Wire {
                 optional("last_interaction_at"),
                 optional("last_parent_name"),
                 getString("created_at"),
+                profile(optJSONObject("species_profile")),
+                extra("care_alerts", ::alert),
             )
         }
 
     fun nursery(json: JSONObject) =
-        Nursery(json.list("kids", ::kid), json.getString("household_name"))
+        Nursery(
+            json.list("kids", ::kid),
+            json.getString("household_name"),
+            json.number("household_coins"),
+        )
+
+    fun wallet(json: JSONObject) =
+        WalletState(
+            json.getInt("coins"),
+            json.extra("recent") {
+                WalletEvent(
+                    it.getString("id"),
+                    it.optional("parent_name").orEmpty(),
+                    it.getInt("delta"),
+                    it.getString("source"),
+                    it.optional("detail").orEmpty(),
+                    it.getString("created_at"),
+                )
+            },
+        )
+
+    fun earn(json: JSONObject) =
+        EarnRequest(
+            json.getString("source"),
+            json.getString("mode"),
+            json.getInt("score"),
+            json.getInt("duration_seconds"),
+            json.optional("kid_id"),
+        )
+
+    fun earned(json: JSONObject) =
+        EarnResponse(
+            json.getInt("coins"),
+            json.getInt("earned"),
+            json.optBoolean("capped"),
+            json.optional("note").orEmpty(),
+        )
 
     private fun favorite(json: JSONObject) =
         with(json) {
@@ -225,6 +286,8 @@ object Wire {
                 up,
                 entry(getJSONObject("journal_entry")),
                 getBoolean("llm_used"),
+                number("household_coins"),
+                number("coins_delta") ?: 0,
             )
         }
 
@@ -362,6 +425,9 @@ object Wire {
                 getInt("unread_notes_count"),
                 optional("last_parent_name"),
                 getString("updated_at"),
+                number("household_coins"),
+                extra("care_alerts", ::alert),
+                profile(optJSONObject("species_profile")),
             )
         }
 
@@ -381,6 +447,14 @@ object Wire {
                         getString("kid_id"),
                         getString("target_parent_id"),
                         note(getJSONObject("note")),
+                    )
+                "wallet_updated" ->
+                    Event.Wallet(
+                        getInt("coins"),
+                        number("delta") ?: 0,
+                        optional("parent_name").orEmpty(),
+                        optional("source").orEmpty(),
+                        optional("detail").orEmpty(),
                     )
                 "parent_presence" -> Event.Presence(strings("online_parent_ids"))
                 "ping" -> Event.Ping(getString("ts"))
@@ -410,6 +484,24 @@ private fun Needs.json() =
         .put("comfort", comfort)
         .put("curiosity", curiosity)
 
+private fun SpeciesProfile.json() =
+    JSONObject()
+        .put("sleep_schedule", sleepSchedule.name)
+        .put("bath_style", bathStyle.name)
+        .put("care_tip", careTip)
+        .put("loved_foods", JSONArray(lovedFoods))
+
+private fun List<CareAlert>.json() =
+    JSONArray().also { items ->
+        for (alert in this) items.put(
+            JSONObject()
+                .put("kind", alert.kind)
+                .put("urgency", alert.urgency)
+                .put("title", alert.title)
+                .put("body", alert.body)
+        )
+    }
+
 fun WidgetSnapshot.json() =
     JSONObject()
         .put("kid_id", kidId)
@@ -427,8 +519,11 @@ fun WidgetSnapshot.json() =
         .put("unread_notes_count", unreadNotesCount)
         .put("last_parent_name", lastParentName)
         .put("updated_at", updatedAt)
+        .put("household_coins", householdCoins)
+        .put("care_alerts", careAlerts.json())
+        .put("species_profile", speciesProfile?.json())
 
-fun KidSummary.snapshot(at: String) =
+fun KidSummary.snapshot(at: String, coins: Int? = null) =
     WidgetSnapshot(
         id,
         name,
@@ -445,11 +540,15 @@ fun KidSummary.snapshot(at: String) =
         unreadNotesCount,
         lastParentName,
         at,
+        coins,
+        careAlerts,
+        speciesProfile,
     )
 
 fun Nursery.json() =
     JSONObject()
         .put("household_name", householdName)
+        .put("household_coins", householdCoins)
         .put(
             "kids",
             JSONArray().also { items ->
