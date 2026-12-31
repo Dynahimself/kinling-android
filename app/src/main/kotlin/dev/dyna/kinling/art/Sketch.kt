@@ -106,7 +106,16 @@ internal open class Sketch(val p: Palette) {
         weight: Float = line,
         shader: Shader? = null,
     ) {
-        val path = outline(d)
+        shape(outline(d), color, border, weight, shader)
+    }
+
+    fun shape(
+        path: Path,
+        color: Int,
+        border: Int = 0,
+        weight: Float = line,
+        shader: Shader? = null,
+    ) {
         c.drawPath(path, brush(color, shader = shader))
         if (border != 0) c.drawPath(path, brush(border, weight))
     }

@@ -36,9 +36,9 @@ fun normalizeUrl(input: String): String {
 internal val transport =
     OkHttpClient.Builder()
         .connectTimeout(6, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
+        .readTimeout(12, TimeUnit.SECONDS)
         .writeTimeout(12, TimeUnit.SECONDS)
-        .callTimeout(75, TimeUnit.SECONDS)
+        .callTimeout(18, TimeUnit.SECONDS)
         .followRedirects(false)
         .retryOnConnectionFailure(false)
         .build()
@@ -49,6 +49,14 @@ class KinlingApiClient(
     private val http: OkHttpClient = transport,
 ) {
     private val base = normalizeUrl(server) + "/api/v1"
+
+    // Care has already been applied when the server starts composing its reply.
+    internal val careHttp = http.newBuilder()
+        .readTimeout(75, TimeUnit.SECONDS)
+        .callTimeout(95, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(false)
+        .followRedirects(false)
+        .build()
 
     private fun id(value: String): String {
         require(value.isNotBlank() && value != "." && value != "..")
@@ -80,7 +88,8 @@ class KinlingApiClient(
                 "Authorization",
                 "Bearer ${token ?: throw ApiError(401, "no_session", "Please sign in again.")}",
             )
-        val call = http.newCall(builder.build())
+        val care = path.endsWith("/interact") || path.endsWith("/hatch")
+        val call = (if (care) careHttp else http).newCall(builder.build())
         if (public) call.timeout().timeout(12, TimeUnit.SECONDS)
         return suspendCancellableCoroutine { continuation ->
             continuation.invokeOnCancellation { call.cancel() }

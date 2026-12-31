@@ -1,0 +1,1033 @@
+{
+  "version": 1,
+  "foods": [
+    {
+      "id": "honey_pancakes",
+      "label": "Honey Pancakes",
+      "action_type": "feed",
+      "accepted_action_types": [
+        "feed"
+      ],
+      "description": "A wobbly stack with honey running down the sides.",
+      "needs_effect": {
+        "hunger": 34,
+        "comfort": 6,
+        "hygiene": -4
+      },
+      "xp": 6,
+      "pose": "eat",
+      "room": "kitchen",
+      "doodle_tag": "pancake"
+    },
+    {
+      "id": "berry_yogurt_bowl",
+      "label": "Berry Yogurt Bowl",
+      "action_type": "feed",
+      "accepted_action_types": [
+        "feed"
+      ],
+      "description": "Cold, purple, and guaranteed to end up on a nose.",
+      "needs_effect": {
+        "hunger": 26,
+        "energy": 5,
+        "hygiene": -6
+      },
+      "xp": 6,
+      "pose": "eat",
+      "room": "kitchen",
+      "doodle_tag": "berries"
+    },
+    {
+      "id": "bamboo_dumplings",
+      "label": "Bamboo Dumplings",
+      "action_type": "feed",
+      "accepted_action_types": [
+        "feed"
+      ],
+      "description": "Steamy little parcels pinched shut by hand.",
+      "needs_effect": {
+        "hunger": 36,
+        "comfort": 5
+      },
+      "xp": 6,
+      "pose": "eat",
+      "room": "kitchen",
+      "doodle_tag": "dumpling"
+    },
+    {
+      "id": "warm_cocoa_marshmallows",
+      "label": "Warm Cocoa & Marshmallows",
+      "action_type": "feed",
+      "accepted_action_types": [
+        "feed"
+      ],
+      "description": "Two marshmallows. Fine, three.",
+      "needs_effect": {
+        "hunger": 14,
+        "comfort": 16,
+        "hygiene": -3
+      },
+      "xp": 6,
+      "pose": "eat",
+      "room": "kitchen",
+      "doodle_tag": "cocoa"
+    },
+    {
+      "id": "crunchy_veggie_sticks",
+      "label": "Crunchy Veggie Sticks",
+      "action_type": "feed",
+      "accepted_action_types": [
+        "feed"
+      ],
+      "description": "Carrot, cucumber, and the loudest celery in the house.",
+      "needs_effect": {
+        "hunger": 22,
+        "energy": 9
+      },
+      "xp": 6,
+      "pose": "eat",
+      "room": "kitchen",
+      "doodle_tag": "carrot"
+    },
+    {
+      "id": "midnight_warm_milk",
+      "label": "Midnight Warm Milk",
+      "action_type": "feed",
+      "accepted_action_types": [
+        "feed"
+      ],
+      "description": "A small cup for when the house is quiet and somebody can't sleep.",
+      "needs_effect": {
+        "hunger": 16,
+        "comfort": 12,
+        "energy": 4
+      },
+      "xp": 6,
+      "pose": "eat",
+      "room": "kitchen",
+      "doodle_tag": "milk"
+    },
+    {
+      "id": "peach_toast",
+      "label": "Peach Toast",
+      "action_type": "feed",
+      "accepted_action_types": [
+        "feed"
+      ],
+      "description": "Soft peach slices on toast, cut into triangles because triangles taste better.",
+      "needs_effect": {
+        "hunger": 28,
+        "comfort": 4,
+        "hygiene": -2
+      },
+      "xp": 6,
+      "pose": "eat",
+      "room": "kitchen",
+      "doodle_tag": "peach"
+    },
+    {
+      "id": "star_pasta",
+      "label": "Star Pasta",
+      "action_type": "feed",
+      "accepted_action_types": [
+        "feed"
+      ],
+      "description": "Tiny pasta stars in butter. A whole galaxy per spoon.",
+      "needs_effect": {
+        "hunger": 34,
+        "curiosity": 6,
+        "hygiene": -4
+      },
+      "xp": 6,
+      "pose": "eat",
+      "room": "kitchen",
+      "doodle_tag": "star"
+    }
+  ],
+  "bath_routines": [
+    {
+      "id": "bubble_cloud_bath",
+      "label": "Bubble Cloud Bath",
+      "action_type": "bath",
+      "accepted_action_types": [
+        "bath"
+      ],
+      "description": "Bubbles piled so high they need a weather report.",
+      "needs_effect": {
+        "hygiene": 45,
+        "comfort": 6,
+        "energy": -3
+      },
+      "xp": 6,
+      "pose": "splash",
+      "room": "bath",
+      "doodle_tag": "bubbles"
+    },
+    {
+      "id": "rubber_duck_splash",
+      "label": "Rubber Duck Splash",
+      "action_type": "bath",
+      "accepted_action_types": [
+        "bath"
+      ],
+      "description": "The duck has a name, a rank, and enemies.",
+      "needs_effect": {
+        "hygiene": 34,
+        "curiosity": 10,
+        "comfort": 5,
+        "energy": -7
+      },
+      "xp": 7,
+      "pose": "splash",
+      "room": "bath",
+      "doodle_tag": "duck"
+    },
+    {
+      "id": "warm_towel_burrito",
+      "label": "Warm Towel Burrito",
+      "action_type": "bath",
+      "accepted_action_types": [
+        "bath"
+      ],
+      "description": "Straight from the dryer and rolled up to the ears.",
+      "needs_effect": {
+        "hygiene": 22,
+        "comfort": 22
+      },
+      "xp": 5,
+      "pose": "cuddle",
+      "room": "bath",
+      "doodle_tag": "towel"
+    },
+    {
+      "id": "brush_teeth_fur",
+      "label": "Brush Teeth & Fur",
+      "action_type": "bath",
+      "accepted_action_types": [
+        "bath"
+      ],
+      "description": "Two minutes of teeth, then the good brush for the tangly bits.",
+      "needs_effect": {
+        "hygiene": 28,
+        "comfort": 6
+      },
+      "xp": 5,
+      "pose": "idle",
+      "room": "bath",
+      "doodle_tag": "toothbrush"
+    }
+  ],
+  "sleep_routines": [
+    {
+      "id": "tuck_in_quilt",
+      "label": "Tuck In with Quilt",
+      "action_type": "sleep",
+      "accepted_action_types": [
+        "sleep"
+      ],
+      "description": "Corners folded in so no cold air finds a way.",
+      "needs_effect": {
+        "comfort": 16,
+        "energy": 4
+      },
+      "xp": 5,
+      "pose": "sleep",
+      "room": "nursery",
+      "doodle_tag": "quilt"
+    },
+    {
+      "id": "bedtime_story",
+      "label": "Read Bedtime Story",
+      "action_type": "story",
+      "accepted_action_types": [
+        "story",
+        "sleep"
+      ],
+      "description": "One more chapter. This is definitely the last one.",
+      "needs_effect": {
+        "comfort": 14,
+        "curiosity": 14
+      },
+      "xp": 7,
+      "pose": "cuddle",
+      "room": "nursery",
+      "doodle_tag": "book"
+    },
+    {
+      "id": "lullaby_hum",
+      "label": "Lullaby Hum",
+      "action_type": "sleep",
+      "accepted_action_types": [
+        "sleep"
+      ],
+      "description": "No words needed, just the low hummy part.",
+      "needs_effect": {
+        "comfort": 18,
+        "energy": 4
+      },
+      "xp": 5,
+      "pose": "sleep",
+      "room": "nursery",
+      "doodle_tag": "music"
+    },
+    {
+      "id": "nightlight_check",
+      "label": "Nightlight Check",
+      "action_type": "sleep",
+      "accepted_action_types": [
+        "sleep"
+      ],
+      "description": "Under the bed: clear. Closet: just coats. Nightlight: on.",
+      "needs_effect": {
+        "comfort": 20,
+        "energy": 2
+      },
+      "xp": 5,
+      "pose": "sleep",
+      "room": "nursery",
+      "doodle_tag": "moon"
+    },
+    {
+      "id": "gentle_wake_up",
+      "label": "Gentle Wake-Up",
+      "action_type": "wake",
+      "accepted_action_types": [
+        "wake"
+      ],
+      "description": "Curtains first, then a quiet good morning.",
+      "needs_effect": {
+        "comfort": 8,
+        "curiosity": 6
+      },
+      "xp": 3,
+      "pose": "wave",
+      "room": "nursery",
+      "doodle_tag": "sun"
+    }
+  ],
+  "play": [
+    {
+      "id": "plushie_tea_party",
+      "label": "Plushie Tea Party",
+      "action_type": "play",
+      "accepted_action_types": [
+        "play"
+      ],
+      "description": "Every plushie gets a cup. The bear takes four sugars.",
+      "needs_effect": {
+        "curiosity": 18,
+        "comfort": 12,
+        "hunger": 3,
+        "energy": -4
+      },
+      "xp": 8,
+      "pose": "idle",
+      "room": "nursery",
+      "doodle_tag": "teacup"
+    },
+    {
+      "id": "hide_and_seek",
+      "label": "Hide & Seek",
+      "action_type": "play",
+      "accepted_action_types": [
+        "play"
+      ],
+      "description": "Those are definitely just curtains with feet.",
+      "needs_effect": {
+        "curiosity": 24,
+        "energy": -10,
+        "comfort": 4
+      },
+      "xp": 8,
+      "pose": "peek",
+      "room": "nursery",
+      "doodle_tag": "curtain"
+    }
+  ],
+  "minigames": [
+    {
+      "id": "peek_a_boo",
+      "label": "Peek-a-Boo",
+      "action_type": "minigame",
+      "accepted_action_types": [
+        "minigame",
+        "play"
+      ],
+      "description": "Where did you go? Every single time, a mystery.",
+      "needs_effect": {
+        "curiosity": 18,
+        "comfort": 8,
+        "energy": -5
+      },
+      "xp": 7,
+      "pose": "peek",
+      "room": "nursery",
+      "doodle_tag": "hands"
+    },
+    {
+      "id": "block_tower",
+      "label": "Block Tower",
+      "action_type": "minigame",
+      "accepted_action_types": [
+        "minigame",
+        "play"
+      ],
+      "description": "Stack it up. Hold your breath. Do not sneeze.",
+      "needs_effect": {
+        "curiosity": 22,
+        "energy": -6
+      },
+      "xp": 7,
+      "pose": "think",
+      "room": "nursery",
+      "doodle_tag": "blocks"
+    },
+    {
+      "id": "music_jam",
+      "label": "Music Jam",
+      "action_type": "minigame",
+      "accepted_action_types": [
+        "minigame",
+        "play"
+      ],
+      "description": "Pots, spoons, and one very serious triangle solo.",
+      "needs_effect": {
+        "curiosity": 20,
+        "comfort": 5,
+        "energy": -8
+      },
+      "xp": 7,
+      "pose": "bounce",
+      "room": "nursery",
+      "doodle_tag": "music"
+    },
+    {
+      "id": "star_catch",
+      "label": "Star Catch",
+      "action_type": "minigame",
+      "accepted_action_types": [
+        "minigame",
+        "play"
+      ],
+      "description": "Paper stars off the top bunk. Catch them before they land.",
+      "needs_effect": {
+        "curiosity": 18,
+        "comfort": 4,
+        "energy": -9
+      },
+      "xp": 7,
+      "pose": "bounce",
+      "room": "nursery",
+      "doodle_tag": "star"
+    }
+  ],
+  "art_and_learning": [
+    {
+      "id": "paint_stars",
+      "label": "Paint Stars",
+      "action_type": "draw",
+      "accepted_action_types": [
+        "draw"
+      ],
+      "description": "Five points if you're lucky. Seven if you're creative.",
+      "needs_effect": {
+        "curiosity": 22,
+        "comfort": 5,
+        "hygiene": -10,
+        "energy": -3
+      },
+      "xp": 7,
+      "pose": "draw",
+      "room": "nursery",
+      "doodle_tag": "star"
+    },
+    {
+      "id": "chalk_dinosaurs",
+      "label": "Chalk Dinosaurs",
+      "action_type": "draw",
+      "accepted_action_types": [
+        "draw"
+      ],
+      "description": "A whole herd across the patio, all of them smiling.",
+      "needs_effect": {
+        "curiosity": 24,
+        "hygiene": -12,
+        "energy": -5
+      },
+      "xp": 7,
+      "pose": "draw",
+      "room": "backyard",
+      "doodle_tag": "dinosaur"
+    },
+    {
+      "id": "paper_cranes",
+      "label": "Paper Cranes",
+      "action_type": "draw",
+      "accepted_action_types": [
+        "draw"
+      ],
+      "description": "Fold, fold, unfold, sigh, fold.",
+      "needs_effect": {
+        "curiosity": 20,
+        "comfort": 6,
+        "energy": -3
+      },
+      "xp": 7,
+      "pose": "think",
+      "room": "nursery",
+      "doodle_tag": "crane"
+    },
+    {
+      "id": "teach_new_word",
+      "label": "Teach a New Word",
+      "action_type": "teach",
+      "accepted_action_types": [
+        "teach"
+      ],
+      "description": "Something fun to say, like 'umbrella' or 'bumblebee'.",
+      "needs_effect": {
+        "curiosity": 26,
+        "comfort": 4,
+        "energy": -3
+      },
+      "xp": 8,
+      "pose": "think",
+      "room": "nursery",
+      "doodle_tag": "letters"
+    },
+    {
+      "id": "curious_question",
+      "label": "Ask a Curious Question",
+      "action_type": "teach",
+      "accepted_action_types": [
+        "teach"
+      ],
+      "description": "Why is the moon following us? Discuss.",
+      "needs_effect": {
+        "curiosity": 28,
+        "energy": -2
+      },
+      "xp": 8,
+      "pose": "think",
+      "room": "nursery",
+      "doodle_tag": "question"
+    }
+  ],
+  "adventures": [
+    {
+      "id": "puddle_stomping",
+      "label": "Puddle Stomping",
+      "action_type": "adventure",
+      "accepted_action_types": [
+        "adventure"
+      ],
+      "description": "Boots on. The deep one by the gate is the good one.",
+      "needs_effect": {
+        "curiosity": 26,
+        "comfort": 6,
+        "energy": -12,
+        "hygiene": -20
+      },
+      "xp": 9,
+      "pose": "splash",
+      "room": "backyard",
+      "doodle_tag": "puddle"
+    },
+    {
+      "id": "cloud_watching",
+      "label": "Cloud Watching",
+      "action_type": "adventure",
+      "accepted_action_types": [
+        "adventure"
+      ],
+      "description": "That one's a whale. That one's a whale eating a sandwich.",
+      "needs_effect": {
+        "curiosity": 20,
+        "comfort": 14,
+        "energy": -2,
+        "hygiene": -4
+      },
+      "xp": 8,
+      "pose": "think",
+      "room": "backyard",
+      "doodle_tag": "cloud"
+    },
+    {
+      "id": "blanket_fort",
+      "label": "Blanket Fort",
+      "action_type": "adventure",
+      "accepted_action_types": [
+        "adventure",
+        "play"
+      ],
+      "description": "Every cushion in the house, and a password to get in.",
+      "needs_effect": {
+        "curiosity": 20,
+        "comfort": 18,
+        "energy": -7
+      },
+      "xp": 9,
+      "pose": "peek",
+      "room": "nursery",
+      "doodle_tag": "fort"
+    },
+    {
+      "id": "stargazing",
+      "label": "Stargazing",
+      "action_type": "adventure",
+      "accepted_action_types": [
+        "adventure"
+      ],
+      "description": "A blanket on the grass and a very big dark sky.",
+      "needs_effect": {
+        "curiosity": 26,
+        "comfort": 12,
+        "energy": -6
+      },
+      "xp": 9,
+      "pose": "think",
+      "room": "backyard",
+      "doodle_tag": "moon"
+    },
+    {
+      "id": "shiny_pebble_hunt",
+      "label": "Shiny Pebble Hunt",
+      "action_type": "adventure",
+      "accepted_action_types": [
+        "adventure"
+      ],
+      "description": "Pockets will be full. Pockets will be heavy. Worth it.",
+      "needs_effect": {
+        "curiosity": 28,
+        "energy": -10,
+        "hygiene": -10
+      },
+      "xp": 9,
+      "pose": "peek",
+      "room": "backyard",
+      "doodle_tag": "pebble"
+    }
+  ],
+  "comfort_actions": [
+    {
+      "id": "big_hug",
+      "label": "Big Hug",
+      "action_type": "comfort",
+      "accepted_action_types": [
+        "comfort"
+      ],
+      "description": "The kind that lasts until someone's foot falls asleep.",
+      "needs_effect": {
+        "comfort": 28
+      },
+      "xp": 5,
+      "pose": "cuddle",
+      "room": null,
+      "doodle_tag": "heart"
+    },
+    {
+      "id": "forehead_kiss",
+      "label": "Forehead Kiss",
+      "action_type": "comfort",
+      "accepted_action_types": [
+        "comfort"
+      ],
+      "description": "Quick, warm, right between the ears.",
+      "needs_effect": {
+        "comfort": 20
+      },
+      "xp": 4,
+      "pose": "cuddle",
+      "room": null,
+      "doodle_tag": "heart"
+    },
+    {
+      "id": "hold_favorite_plushie",
+      "label": "Hold Favorite Plushie",
+      "action_type": "comfort",
+      "accepted_action_types": [
+        "comfort"
+      ],
+      "description": "Found it. It was under the sofa being brave.",
+      "needs_effect": {
+        "comfort": 24,
+        "curiosity": 4
+      },
+      "xp": 5,
+      "pose": "cuddle",
+      "room": null,
+      "doodle_tag": "plushie"
+    },
+    {
+      "id": "soothe_bad_dream",
+      "label": "Soothe Bad Dream",
+      "action_type": "comfort",
+      "accepted_action_types": [
+        "comfort"
+      ],
+      "description": "Lamp on, back rubs, and the dream gets told who's in charge.",
+      "needs_effect": {
+        "comfort": 34
+      },
+      "xp": 6,
+      "pose": "cuddle",
+      "room": "nursery",
+      "doodle_tag": "moon"
+    }
+  ],
+  "egg_care": [
+    {
+      "id": "warm_hands",
+      "label": "Warm Hands",
+      "action_type": "warm_egg",
+      "accepted_action_types": [
+        "warm_egg"
+      ],
+      "description": "Hold the egg close and let your heartbeat do the talking.",
+      "needs_effect": {
+        "comfort": 25
+      },
+      "xp": 8,
+      "pose": "cuddle",
+      "room": "nursery",
+      "doodle_tag": "egg"
+    },
+    {
+      "id": "hum_to_egg",
+      "label": "Hum to the Egg",
+      "action_type": "warm_egg",
+      "accepted_action_types": [
+        "warm_egg"
+      ],
+      "description": "Somebody in there is learning your voice.",
+      "needs_effect": {
+        "comfort": 22
+      },
+      "xp": 8,
+      "pose": "cuddle",
+      "room": "nursery",
+      "doodle_tag": "music"
+    },
+    {
+      "id": "blanket_nest",
+      "label": "Fluff the Blanket Nest",
+      "action_type": "warm_egg",
+      "accepted_action_types": [
+        "warm_egg"
+      ],
+      "description": "Softest blanket at the bottom, warm sock around the edge.",
+      "needs_effect": {
+        "comfort": 28
+      },
+      "xp": 8,
+      "pose": "cuddle",
+      "room": "nursery",
+      "doodle_tag": "nest"
+    }
+  ],
+  "egg_action_types": [
+    "chat",
+    "comfort",
+    "story",
+    "warm_egg"
+  ],
+  "species": [
+    {
+      "id": "panda",
+      "label": "Panda",
+      "tagline": "A soft, deliberate little beanbag of a kid.",
+      "natural_spark": "gentle",
+      "quirks": [
+        "Sits down to think, and sometimes forgets to get back up",
+        "Rolls sideways instead of walking when happy",
+        "Holds snacks with both paws, very seriously"
+      ]
+    },
+    {
+      "id": "red_panda",
+      "label": "Red Panda",
+      "tagline": "Tiny, dramatic, and mostly tail.",
+      "natural_spark": "dreamy",
+      "quirks": [
+        "Stands up with both arms in the air when startled",
+        "Uses the stripy tail as a blanket, scarf and hiding place",
+        "Prefers to be slightly higher up than everyone else"
+      ]
+    },
+    {
+      "id": "fox",
+      "label": "Fox",
+      "tagline": "Bright-eyed, quick, and up to something.",
+      "natural_spark": "chaotic",
+      "quirks": [
+        "Hides small treasures and forgets where",
+        "Tippy-taps in a circle before good news",
+        "Hears a snack wrapper from three rooms away"
+      ]
+    },
+    {
+      "id": "bunny",
+      "label": "Bunny",
+      "tagline": "All ears, big feelings, sudden hops.",
+      "natural_spark": "gentle",
+      "quirks": [
+        "Does one enormous twisty hop when delighted",
+        "Thumps a foot when something is unfair",
+        "Ears tell the truth even when the mouth doesn't"
+      ]
+    },
+    {
+      "id": "bear",
+      "label": "Bear",
+      "tagline": "A big heart in a small, sleepy body.",
+      "natural_spark": "bold",
+      "quirks": [
+        "Gives hugs with entire body weight",
+        "Gets sleepy the moment a blanket appears",
+        "Growls at soup until it cools down"
+      ]
+    },
+    {
+      "id": "kitten",
+      "label": "Kitten",
+      "tagline": "Wants up. Wants down. Wants you.",
+      "natural_spark": "curious",
+      "quirks": [
+        "Pushes things off tables to see what happens",
+        "Kneads sleeves when content",
+        "Pretends falling over was the plan"
+      ]
+    },
+    {
+      "id": "puppy",
+      "label": "Puppy",
+      "tagline": "Everything is the best thing that ever happened.",
+      "natural_spark": "chaotic",
+      "quirks": [
+        "Wags so hard the back half comes too",
+        "Brings you a sock as a present",
+        "Tilts head further the more confusing it gets"
+      ]
+    },
+    {
+      "id": "penguin",
+      "label": "Penguin",
+      "tagline": "Small, formal, and very determined.",
+      "natural_spark": "bold",
+      "quirks": [
+        "Presents people with pebbles, ceremonially",
+        "Belly-slides across any smooth floor",
+        "Waddles faster when trying to look calm"
+      ]
+    },
+    {
+      "id": "otter",
+      "label": "Otter",
+      "tagline": "Slippery, silly, never lets go of your hand.",
+      "natural_spark": "curious",
+      "quirks": [
+        "Holds hands while napping so nobody floats away",
+        "Keeps one special rock in an armpit pocket",
+        "Turns every bath into a water park"
+      ]
+    },
+    {
+      "id": "froglet",
+      "label": "Froglet",
+      "tagline": "A damp little philosopher with springs for legs.",
+      "natural_spark": "dreamy",
+      "quirks": [
+        "Loves rain the way others love sunshine",
+        "Goes completely still, then BOING",
+        "Collects interesting leaves and names them"
+      ]
+    }
+  ],
+  "coats": [
+    {
+      "id": "classic",
+      "label": "Classic"
+    },
+    {
+      "id": "cream",
+      "label": "Cream"
+    },
+    {
+      "id": "cinnamon",
+      "label": "Cinnamon"
+    },
+    {
+      "id": "berry",
+      "label": "Berry"
+    },
+    {
+      "id": "sky",
+      "label": "Sky"
+    },
+    {
+      "id": "moss",
+      "label": "Moss"
+    }
+  ],
+  "sparks": [
+    {
+      "id": "gentle",
+      "label": "Gentle",
+      "description": "Notices feelings first. Soft voice, careful hands."
+    },
+    {
+      "id": "chaotic",
+      "label": "Chaotic",
+      "description": "Has already started. Giggles, crashes, no regrets."
+    },
+    {
+      "id": "curious",
+      "label": "Curious",
+      "description": "Every answer grows three more questions."
+    },
+    {
+      "id": "dreamy",
+      "label": "Dreamy",
+      "description": "Half here, half somewhere with better clouds."
+    },
+    {
+      "id": "bold",
+      "label": "Bold",
+      "description": "Goes first, thinks second, bows afterwards."
+    }
+  ],
+  "stages": [
+    {
+      "id": "egg",
+      "label": "Egg",
+      "description": "Warm, wiggly, and listening.",
+      "min_xp": 0
+    },
+    {
+      "id": "baby",
+      "label": "Baby",
+      "description": "Coos, grabs, naps, repeats.",
+      "min_xp": 50
+    },
+    {
+      "id": "toddler",
+      "label": "Toddler",
+      "description": "Little sentences and very big feelings.",
+      "min_xp": 200
+    },
+    {
+      "id": "little_kid",
+      "label": "Little Kid",
+      "description": "Stories, promises, and drawings for the fridge.",
+      "min_xp": 500
+    },
+    {
+      "id": "big_kid",
+      "label": "Big Kid",
+      "description": "Their own person, still your kid.",
+      "min_xp": 1000
+    }
+  ],
+  "accessories": [
+    {
+      "id": "none",
+      "label": "Nothing",
+      "description": "Just fluff.",
+      "unlock": {
+        "stage": "egg",
+        "milestones": 0,
+        "hint": "Always available"
+      }
+    },
+    {
+      "id": "leaf_crown",
+      "label": "Leaf Crown",
+      "description": "Woven on hatching day.",
+      "unlock": {
+        "stage": "baby",
+        "milestones": 0,
+        "hint": "Hatch from the egg"
+      }
+    },
+    {
+      "id": "sleep_cap",
+      "label": "Sleep Cap",
+      "description": "The pom-pom is load-bearing.",
+      "unlock": {
+        "stage": "baby",
+        "milestones": 3,
+        "hint": "Share 3 family milestones"
+      }
+    },
+    {
+      "id": "star_beanie",
+      "label": "Star Beanie",
+      "description": "For someone who can say 'beanie'.",
+      "unlock": {
+        "stage": "toddler",
+        "milestones": 0,
+        "hint": "Grow into a toddler"
+      }
+    },
+    {
+      "id": "ribbon_bow",
+      "label": "Ribbon Bow",
+      "description": "Tied a bit crooked, on purpose.",
+      "unlock": {
+        "stage": "baby",
+        "milestones": 5,
+        "hint": "Share 5 family milestones"
+      }
+    },
+    {
+      "id": "flower_clip",
+      "label": "Flower Clip",
+      "description": "Picked, pressed and kept.",
+      "unlock": {
+        "stage": "baby",
+        "milestones": 7,
+        "hint": "Share 7 family milestones"
+      }
+    },
+    {
+      "id": "cozy_scarf",
+      "label": "Cozy Scarf",
+      "description": "Longer than its owner.",
+      "unlock": {
+        "stage": "little_kid",
+        "milestones": 0,
+        "hint": "Grow into a little kid"
+      }
+    },
+    {
+      "id": "rain_hat",
+      "label": "Rain Hat",
+      "description": "Puddles beware.",
+      "unlock": {
+        "stage": "toddler",
+        "milestones": 9,
+        "hint": "Share 9 family milestones"
+      }
+    },
+    {
+      "id": "tiny_overalls",
+      "label": "Tiny Overalls",
+      "description": "Six pockets. All full.",
+      "unlock": {
+        "stage": "toddler",
+        "milestones": 12,
+        "hint": "Share 12 family milestones"
+      }
+    },
+    {
+      "id": "explorer_pack",
+      "label": "Explorer Pack",
+      "description": "Holds snacks, maps and courage.",
+      "unlock": {
+        "stage": "big_kid",
+        "milestones": 0,
+        "hint": "Grow into a big kid"
+      }
+    }
+  ]
+}

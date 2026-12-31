@@ -63,7 +63,7 @@ class ProtocolTest {
 
     @Test
     fun addressesAndCache() {
-        assertEquals("http://100.97.162.110:8420", normalizeUrl(" 100.97.162.110:8420/ "))
+        assertEquals("http://100.64.0.1:8420", normalizeUrl(" 100.64.0.1:8420/ "))
         assertEquals("https://example.com/sub", normalizeUrl("https://example.com/sub/api/v1/"))
         for (address in listOf("", "ftp://test", "http://user:pass@test", "abc?a=b", "a b")) {
             assertThrows(ApiError::class.java) { normalizeUrl(address) }

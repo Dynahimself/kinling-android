@@ -191,6 +191,7 @@ fun Field(
     hint: String,
     enabled: Boolean = true,
     keyboard: KeyboardType = KeyboardType.Text,
+    multiline: Boolean = false,
     change: (String) -> Unit,
 ) {
     val p = palette
@@ -215,7 +216,8 @@ fun Field(
                     .semantics { contentDescription = label }
                     .padding(vertical = 12.dp),
                 enabled = enabled,
-                singleLine = true,
+                singleLine = !multiline,
+                maxLines = if (multiline) 6 else 1,
                 keyboardOptions = KeyboardOptions(keyboardType = keyboard),
                 visualTransformation =
                     if (protected && !reveal) PasswordVisualTransformation()

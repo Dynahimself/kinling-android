@@ -1,0 +1,146 @@
+package dev.dyna.kinling.widget
+
+import android.app.PendingIntent
+import android.appwidget.*
+import android.content.*
+import android.os.Bundle
+import android.widget.RemoteViews
+import androidx.work.*
+import dev.dyna.kinling.*
+import dev.dyna.kinling.R
+import dev.dyna.kinling.art.Daylight
+import dev.dyna.kinling.data.KinlingStore
+import dev.dyna.kinling.net.*
+import java.util.concurrent.TimeUnit
+import dev.dyna.kinling.ui.theme.Theme
+import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.*
+import kotlin.math.*
+
+class KinlingWidgetProvider : AppWidgetProvider() {
+    override fun onEnabled(context:Context) {
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork("kinling-background",
+            ExistingPeriodicWorkPolicy.KEEP,PeriodicWorkRequestBuilder<WidgetRefreshWorker>(30,TimeUnit.MINUTES)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setInitialDelay(30,TimeUnit.MINUTES).build())
+    }
+    override fun onDisabled(context:Context) {
+        WorkManager.getInstance(context).cancelUniqueWork("kinling-background")
+    }
+    override fun onUpdate(context:Context,manager:AppWidgetManager,ids:IntArray) {
+        WorkManager.getInstance(context).enqueueUniqueWork("kinling-current",
+            ExistingWorkPolicy.REPLACE,OneTimeWorkRequestBuilder<WidgetRefreshWorker>()
+                .setInputData(workDataOf(FORCE to true)).build())
+    }
+    override fun onAppWidgetOptionsChanged(context:Context,manager:AppWidgetManager,id:Int,options:Bundle) {
+        onUpdate(context,manager,intArrayOf(id))
+    }
+}
+
+class WidgetRefreshWorker(context:Context,params:WorkerParameters): CoroutineWorker(context,params) {
+    override suspend fun doWork(): Result = withContext(Dispatchers.Main.immediate) {
+        val store=(applicationContext as KinlingApp).store
+        Widgets.refresh(applicationContext,store,inputData.getBoolean(FORCE,false))
+        Result.success()
+    }
+}
+
+/** Set when the launcher added or resized a widget, so it needs a picture even if ours hasn't changed. */
+private const val FORCE="force"
+
+internal object Widgets {
+    private val turn=Mutex()
+
+    /** Fetch before drawing, so one refresh sends the launcher at most one picture per widget. */
+    suspend fun refresh(context:Context,store:KinlingStore,force:Boolean=false): Boolean {
+        val fresh=fetch(store)
+        publish(context,store,force)
+        return fresh
+    }
+
+    /** Compare both session and snapshot after IO. Never put old account data back on a launcher. */
+    private suspend fun fetch(store:KinlingStore): Boolean {
+        val session=store.session ?: return false
+        val before=store.widget
+        val api=KinlingApiClient(store.server,session.token)
+        fun current()=session.token==store.session?.token && store.widget===before
+        try {
+            val result=try {
+                api.widget(before?.kidId)
+            } catch(e:ApiError) {
+                if(e.code!="kid_not_found") throw e
+                api.widget()
+            }
+            if(!current()) return false
+            if(store.nursery?.kids?.none { it.id==result.kidId }==true) {
+                val kids=api.kids()
+                if(!current()) return false
+                store.cache(kids,result.kidId)
+            }
+            store.cacheWidget(result)
+            return true
+        } catch(e:ApiError) {
+            if(session.token==store.session?.token) {
+                if(e.status==401) store.signOut()
+                else if(e.code=="no_kids" && store.widget===before) store.cache(Nursery(emptyList(),session.householdName))
+            }
+            return false
+        }
+    }
+
+    /** Everything that changes the picture or its tap target. */
+    private data class Face(val kid:WidgetSnapshot?,val theme:Theme,val light:Daylight) {
+        // Only a digest outlives the process, so signing out leaves no family details behind.
+        val digest get()="${theme.name} ${light.name} ${kid?.json()?.toString().hashCode()}"
+    }
+
+    private fun face(store:KinlingStore): Face {
+        val kid=store.widget?.takeIf { store.session!=null }?.copy(updatedAt="")
+        // The empty nest has no time of day, so a signed-out launcher is drawn once and left alone.
+        return Face(kid,store.theme,if(kid==null) Daylight.Morning else Daylight.at())
+    }
+
+    /** Draw and send only when the picture differs from what the launcher already shows, or on [force]. */
+    suspend fun publish(context:Context,store:KinlingStore,force:Boolean=false) {
+        val manager=AppWidgetManager.getInstance(context)
+        val shown=context.getSharedPreferences("kinling_widget",Context.MODE_PRIVATE)
+        turn.withLock {
+            while(true) {
+                val ids=manager.getAppWidgetIds(ComponentName(context,KinlingWidgetProvider::class.java))
+                val face=face(store)
+                if(ids.isEmpty() || !force && shown.getString("face",null)==face.digest) return
+                // Forget the old picture first, in case this is cancelled between two widgets.
+                shown.edit().remove("face").apply()
+                // The family can change while drawing. Start over instead of sending an old picture.
+                if(ids.all { send(context,manager,it,store,face) }) {
+                    shown.edit().putString("face",face.digest).apply()
+                    return
+                }
+            }
+        }
+    }
+
+    private suspend fun send(context:Context,manager:AppWidgetManager,id:Int,store:KinlingStore,face:Face): Boolean {
+        val kid=face.kid
+        val options=manager.getAppWidgetOptions(id)
+        val width=options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,150).coerceIn(100,620)
+        val height=options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,150).coerceIn(100,420)
+        // Stay below the RemoteViews binder budget even on very dense displays.
+        val density=context.resources.displayMetrics.density
+        val scale=min(density.coerceAtLeast(1.5f),sqrt(210000f/(width*height)))
+        val bitmap=withContext(Dispatchers.Default) {
+            WidgetRenderer.render(context,kid,face.theme,(width*scale).roundToInt(),(height*scale).roundToInt(),face.light)
+        }
+        if(face(store)!=face) return false
+        val intent=Intent(context,MainActivity::class.java).putExtra("kid",kid?.kidId)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val views=RemoteViews(context.packageName,R.layout.kinling_widget).apply {
+            setImageViewBitmap(R.id.nest,bitmap)
+            setContentDescription(R.id.nest,kid?.let { "${it.name}. ${it.thoughtBubble}. ${it.unreadNotesCount} unread notes." } ?: "Open Kinling")
+            setOnClickPendingIntent(R.id.nest,PendingIntent.getActivity(context,id,intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+        }
+        manager.updateAppWidget(id,views)
+        return true
+    }
+}

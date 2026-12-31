@@ -3,6 +3,10 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <application android:name=".KinlingApp" android:allowBackup="false" android:usesCleartextTraffic="true"
         android:icon="@drawable/kinling" android:label="Kinling" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <receiver android:name=".widget.KinlingWidgetProvider" android:exported="false" android:label="Kinling">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/kinling_widget_info"/>
+        </receiver>
         <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="nosensor"
             android:resizeableActivity="true" android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|keyboard|keyboardHidden|navigation|screenSize|smallestScreenSize|screenLayout|density|uiMode|touchscreen|colorMode|fontScale|locale|layoutDirection|mcc|mnc">

@@ -25,83 +25,10 @@ import org.robolectric.annotation.*
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w390dp-h844dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class OnboardingTest {
-    private val server = MockWebServer()
-    private val app get() = RuntimeEnvironment.getApplication() as KinlingApp
-    private val controller by lazy { Robolectric.buildActivity(MainActivity::class.java) }
-    private lateinit var view: View
-    private lateinit var root: RootForTest
+class OnboardingTest: ActivityHarness() {
     private val health =
         """{"ok":true,"app":"kinling-server","version":"1","household_name":"Our Nursery","llm_configured":false,"parent_count":0,"kid_count":0}"""
     private val emptyFamily = """{"ok":true,"household_name":"Our Nursery","parents":[]}"""
-
-    @Before fun start() = server.start()
-
-    @After
-    fun stop() {
-        if (::view.isInitialized) {
-            controller.pause().stop().destroy()
-            shadowOf(Looper.getMainLooper()).idle()
-        }
-        server.shutdown()
-    }
-
-    private fun launchApp() {
-        app.store.audio(false)
-        app.store.animate(Motion.STILL)
-        controller.setup()
-        view = controller.get().window.decorView
-        fun find(v: View): RootForTest? =
-            v as? RootForTest
-                ?: (v as? ViewGroup)?.let { g ->
-                    (0 until g.childCount).firstNotNullOfOrNull { find(g.getChildAt(it)) }
-                }
-        root = find(view)!!
-    }
-
-    private fun item(label: String, edit: Boolean = false): SemanticsNode {
-        val until = System.nanoTime() + 6_000_000_000L
-        while (true) {
-            Snapshot.sendApplyNotifications()
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(40))
-            view.measure(
-                View.MeasureSpec.makeMeasureSpec(780, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(1688, View.MeasureSpec.EXACTLY),
-            )
-            view.layout(0, 0, 780, 1688)
-            root.measureAndLayoutForTest()
-            val nodes = root.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true)
-            val target =
-                nodes.find { node ->
-                    val matches =
-                        node.config.getOrNull(SemanticsProperties.Text)?.any {
-                            it.text == label
-                        } == true ||
-                            node.config
-                                .getOrNull(SemanticsProperties.ContentDescription)
-                                ?.contains(label) == true
-                    matches && (!edit || SemanticsActions.SetText in node.config)
-                }
-            if (target != null) return target
-            check(System.nanoTime() < until) {
-                "Missing $label. ${nodes.flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }}"
-            }
-            Thread.sleep(5)
-        }
-    }
-
-    private fun click(label: String) {
-        assertTrue(label, item(label).config[SemanticsActions.OnClick].action!!.invoke())
-    }
-
-    private fun type(label: String, text: String) {
-        assertTrue(
-            item(label, true)
-                .config[SemanticsActions.SetText]
-                .action!!
-                .invoke(AnnotatedString(text))
-        )
-    }
 
     @Test
     fun signedOutParentCanConnectDirectlyAndBackOutOfFirstJoin() {
@@ -233,7 +160,9 @@ class OnboardingTest {
         click("Start as an egg")
         click("Bring them home")
         item("A happy wiggle!")
+        click("Settings")
         click("Cottage")
+        click("Nursery")
         item("Mochi")
         assertEquals(Theme.COTTAGE, app.store.theme)
         assertEquals("star", created!!.getString("avatar_badge"))

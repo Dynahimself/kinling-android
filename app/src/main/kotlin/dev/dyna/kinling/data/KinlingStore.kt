@@ -74,6 +74,18 @@ class KinlingStore(context: Context) {
             .apply()
     }
 
+    fun profile(parent: Parent) {
+        val current = session ?: return
+        require(parent.id == current.parent.id)
+        session = current.copy(parent = parent)
+        prefs.edit().putString("session", session!!.json().toString()).apply()
+    }
+
+    fun cacheWidget(snapshot: WidgetSnapshot?) {
+        widget = snapshot
+        prefs.edit().putString("widget", snapshot?.json()?.toString()).apply()
+    }
+
     fun signOut() {
         session = null
         nursery = null

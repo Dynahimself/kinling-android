@@ -166,10 +166,10 @@ internal fun Welcome(
                     Field(
                         "Server address",
                         address,
-                        "100.97.162.110:8420",
+                        "100.64.0.1:8420",
                         !busy,
                         KeyboardType.Uri,
-                        onAddress,
+                        change = onAddress,
                     )
                     Text(
                         "For Tailscale, use the IP and port. For a public server, use https://kinling.example.com",
@@ -202,7 +202,7 @@ internal fun Welcome(
                         "Your shared password",
                         !busy,
                         KeyboardType.Password,
-                        onPassword,
+                        change = onPassword,
                     )
                     Feedback(error)
                     Continue(
@@ -312,14 +312,14 @@ private fun Join(busy: Boolean, error: String?, back: () -> Unit, join: (ParentF
 }
 
 @Composable
-private fun <T : Enum<T>> Choices(
+internal fun <T : Enum<T>> Choices(
     items: List<T>,
     value: T,
     choose: (T) -> Unit,
     icon: @Composable (T) -> Unit,
 ) {
     val p = palette
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         for (item in items) Box(
             Modifier.size(44.dp)
                 .clip(CircleShape)

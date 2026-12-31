@@ -1,6 +1,8 @@
 package dev.dyna.kinling
 
 import android.os.Bundle
+import android.content.Intent
+import androidx.compose.runtime.*
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -9,6 +11,7 @@ import dev.dyna.kinling.audio.PcmPlayer
 import dev.dyna.kinling.ui.KinlingRoot
 
 class MainActivity : ComponentActivity() {
+    private var kidLink by mutableStateOf<String?>(null)
     private val player = PcmPlayer()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -18,7 +21,19 @@ class MainActivity : ComponentActivity() {
             isAppearanceLightStatusBars = true
             isAppearanceLightNavigationBars = true
         }
-        setContent { KinlingRoot((application as KinlingApp).store, player) }
+        kidLink = intent.getStringExtra("kid")
+        setContent {
+            KinlingRoot((application as KinlingApp).store, player, kidLink) {
+                kidLink = null
+                intent.removeExtra("kid")
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        kidLink = intent.getStringExtra("kid")
     }
 
     override fun onPause() {

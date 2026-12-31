@@ -2,3 +2,4 @@
 -keep enum dev.dyna.kinling.** { *; }
 -keep class dev.dyna.kinling.KinlingApp
 -keep class dev.dyna.kinling.MainActivity
+-keep class dev.dyna.kinling.widget.** { *; }
