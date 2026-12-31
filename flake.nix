@@ -8,8 +8,8 @@
   outputs =
     { self, nixpkgs }:
     let
-      version = "1.2.0";
-      apkHash = "sha256-6hjEWAJSG4uG0HbwmACu5HFTWozow1VvsVDQEKMmNR8=";
+      version = "1.2.1";
+      apkHash = "sha256-lAQnOZVZ5u6IhzaLD866c51XEs43wvXkmcKuvNL7ZJs=";
 
       systems = [
         "x86_64-linux"

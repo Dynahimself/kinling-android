@@ -83,9 +83,12 @@ verify_apk() {
     java -jar "$sdk/lib/apksigner.jar" verify --verbose --print-certs "$apk"
     "$sdk/aapt2" dump badging "$apk" | grep -E '^(package:|minSdkVersion:|targetSdkVersion:|application:|launchable-activity:)'
     "$sdk/dexdump" "$apk" | awk '
-        /Class descriptor.*Ldev\/dyna\/kinling\/MainActivity;/ { activity=1; print }
-        /Class descriptor.*Ldev\/dyna\/kinling\/KinlingApp;/ { app=1; print }
-        END { exit !(activity && app) }'
+        /Class descriptor.*Ldev\/dyna\/kinling\/MainActivity;/ { activity=1; in_workdb=0; print }
+        /Class descriptor.*Ldev\/dyna\/kinling\/KinlingApp;/ { app=1; in_workdb=0; print }
+        /Class descriptor.*Landroidx\/work\/impl\/WorkDatabase_Impl;/ { in_workdb=1; print; next }
+        /Class descriptor/ { in_workdb=0 }
+        in_workdb && /name.*: .<init>./ { workdb_init=1 }
+        END { exit !(activity && app && workdb_init) }'
     entries=$(unzip -Z1 "$apk")
     for abi in arm64-v8a x86_64 x86; do
         grep -q "^lib/$abi/.*\.so$" <<<"$entries" || { echo "Missing $abi" >&2; exit 1; }

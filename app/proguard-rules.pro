@@ -4,6 +4,11 @@
 -keep class dev.dyna.kinling.MainActivity
 -keep class dev.dyna.kinling.widget.** { *; }
 
+# Room 2.6's consumer rules omit <init>() under R8 full mode, crashing WorkManagerInitializer on launch.
+-keep class * extends androidx.room.RoomDatabase {
+    <init>();
+}
+
 # The puzzle arcade. Enum constants form the SharedPreferences, saved state, snapshot, SQLite and clip cache keys.
 # Full keeps, so every release dex can be checked for them by name. Everything else remains
 # eligible for shrinking and obfuscation.
