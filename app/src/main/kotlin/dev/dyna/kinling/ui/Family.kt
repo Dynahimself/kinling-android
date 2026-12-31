@@ -4,6 +4,9 @@ import androidx.compose.runtime.*
 import dev.dyna.kinling.audio.Cue
 import dev.dyna.kinling.data.*
 import dev.dyna.kinling.net.*
+import dev.dyna.kinling.ui.settings.SettingsPage
+import dev.dyna.nullblock.ArcadeRun
+import dev.dyna.nullblock.ui.Tab as ArcadePage
 import kotlin.math.ln
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.*
@@ -27,6 +30,13 @@ internal class Family(
     fun affords(option: ActivityOption) = coins.let { it == null || option.cost <= it }
 
     var tab by mutableStateOf(Tab.Nursery)
+    /** The page of the puzzle arcade that has the whole window, or null while everyone is in the house. */
+    var arcade by mutableStateOf<ArcadePage?>(null)
+        private set
+    /** The page of the arcade that somebody left to change its settings. Back leads there again. */
+    var interrupted by mutableStateOf<ArcadePage?>(null)
+        private set
+    var settingsPage by mutableStateOf(SettingsPage.Kinling)
     var adopting by mutableStateOf(false)
     var connection by mutableStateOf(Connection.Paused)
     var online by mutableStateOf(emptyList<String>())
@@ -73,10 +83,30 @@ internal class Family(
 
     fun navigate(to: Tab) {
         tab = to
+        arcade = null
+        interrupted = null
         error = null
         panel = null
         game = null
     }
+
+    fun enterHub() = navigate(Tab.Games)
+
+    /** Into the puzzle arcade, from its hub or back from its settings. */
+    fun enterArcade(page: ArcadePage) {
+        navigate(Tab.Games)
+        arcade = page
+    }
+
+    /** From the board or the lab straight to what changes it. [from] is the page in view, and Back is the way back to it. */
+    fun tuneArcade(from: ArcadePage) {
+        navigate(Tab.Settings)
+        interrupted = from
+        if (settingsPage == SettingsPage.Kinling) settingsPage = SettingsPage.Look
+    }
+
+    /** One step towards the nursery. */
+    fun back() = interrupted?.let(::enterArcade) ?: navigate(Tab.Nursery)
 
     private fun resetKid() {
         detailRequest?.cancel()
@@ -121,12 +151,10 @@ internal class Family(
         error = e.detail
     }
 
-    /** Straight to the mini-games, which are always free. */
+    /** Straight to everything that pays, which is always free. */
     fun playForCoins() {
-        error = null
-        game = null
-        tab = Tab.Nursery
-        panel = Panel.Play
+        celebration = null
+        navigate(Tab.Games)
         sound(Cue.Drop)
     }
 
@@ -163,7 +191,8 @@ internal class Family(
                         break
                     }
                     if (!active) break
-                    jarFull = result.capped
+                    // A run so good that it hits the most one run can pay is "capped" too, with plenty of room left.
+                    jarFull = result.capped && result.earned < Coins.worth(run)
                     // Faster than the first look at the nursery, whose own count may already be old.
                     if (store.nursery == null) refresh() else balance(before, result.coins)
                 }
@@ -196,6 +225,19 @@ internal class Family(
                 if (e.status == 401) fail(e)
             }
         }
+    }
+
+    /**
+     * A puzzle run just ended. It is banked the moment it does, on the same list as a mini-game the kid never heard
+     * about, so it survives a dead connection and is sent at most once. Returns what it should be worth, or null
+     * where nothing is paid: no points, an older server, or a run that was paid before.
+     */
+    fun earnArcade(run: ArcadeRun): Int? {
+        if (run.score <= 0 || coins == null || !active) return null
+        val request = EarnRequest(run.source, run.mode, run.score.coerceAtMost(1_000_000_000).toInt(), run.seconds, selected?.id)
+        if (!store.bankOnce(run.runId, request)) return null
+        collect()
+        return Coins.worth(request)
     }
 
     private fun bank(run: EarnRequest) {
@@ -338,6 +380,8 @@ internal class Family(
         val before = store.coinVersion
         panel = null
         game = null
+        // The answer is given in the nursery, so whoever tells a story from the games hub goes home with it.
+        if (tab == Tab.Games) tab = Tab.Nursery
         thinking = true
         pending = catalog.option(request?.optionId)
         pendingRoom = pending?.room
@@ -390,7 +434,24 @@ internal data class Shortage(val required: Int?, val balance: Int?)
 
 /** What a round is worth, by the server's own published rule. Its answer is still the one that counts. */
 internal object Coins {
-    fun worth(run: EarnRequest) = worth(run.source, run.score)
+    fun worth(run: EarnRequest) = when (run.source) {
+        "block" -> arcade(run, 1000)
+        "crystal" -> arcade(run, 2500)
+        "words" -> arcade(run, 1500)
+        else -> worth(run.source, run.score)
+    }
+
+    /** A little for turning up, a little for the time, and about eight more each time the score doubles past [par]. */
+    private fun arcade(run: EarnRequest, par: Int): Int {
+        val pace = when (run.mode) {
+            "zen" -> .8
+            "flux", "arcane", "cipher" -> 1.1
+            "blitz", "daily" -> 1.2
+            else -> 1.0
+        }
+        val earned = 4 + minOf(12.0, run.durationSeconds / 12.0) + 8 * ln(1 + run.score.toDouble() / par) / ln(2.0)
+        return Math.rint(earned * pace).toInt().coerceIn(4, 60)
+    }
 
     fun worth(game: String, score: Int): Int {
         val par = when (game) {

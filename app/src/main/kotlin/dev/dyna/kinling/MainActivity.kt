@@ -15,6 +15,7 @@ class MainActivity : ComponentActivity() {
     private var kidLink by mutableStateOf<String?>(null)
     private val player = PcmPlayer()
     private val store get() = (application as KinlingApp).store
+    private val arcade get() = (application as KinlingApp).arcade
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -25,7 +26,7 @@ class MainActivity : ComponentActivity() {
         }
         kidLink = intent.getStringExtra("kid")
         setContent {
-            KinlingRoot(store, player, kidLink) {
+            KinlingRoot(store, player, arcade, kidLink) {
                 kidLink = null
                 intent.removeExtra("kid")
             }
@@ -38,21 +39,34 @@ class MainActivity : ComponentActivity() {
         kidLink = intent.getStringExtra("kid")
     }
 
+    override fun onStart() {
+        super.onStart()
+        arcade.onStart()
+    }
+
     override fun onResume() {
         super.onResume()
         store.looking = true
+        arcade.onResume()
     }
 
     override fun onPause() {
         player.silence()
+        arcade.onPause()
         // Whatever is on screen now has been seen, so it won't knock as soon as the door closes.
         CareNotifier.family(this, store)
         store.looking = false
         super.onPause()
     }
 
+    override fun onStop() {
+        arcade.onStop()
+        super.onStop()
+    }
+
     override fun onDestroy() {
         player.close()
+        if (isFinishing) arcade.onDestroy()
         super.onDestroy()
     }
 

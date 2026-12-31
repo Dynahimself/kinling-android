@@ -17,12 +17,70 @@ import dev.dyna.kinling.audio.Cue
 import dev.dyna.kinling.net.*
 import dev.dyna.kinling.ui.*
 import dev.dyna.kinling.ui.connect.*
+import dev.dyna.kinling.ui.games.rememberArcade
 import dev.dyna.kinling.ui.nursery.feel
 import dev.dyna.kinling.ui.theme.*
 import dev.dyna.kinling.widget.*
+import dev.dyna.nullblock.ui.settings.*
+import dev.dyna.nullblock.ui.Tab as ArcadePage
+
+/** The one settings menu. The first page is the family's, the other three are the puzzle arcade's. */
+internal enum class SettingsPage(val title:String,val icon:String,val pane:ArcadePane?) {
+    Kinling("Kinling","heart",null),
+    Look("Arcade look","paint",ArcadePane.LOOK),
+    Feel("Arcade feel","sparkle",ArcadePane.FEEL),
+    Data("Arcade data","chart",ArcadePane.DATA),
+}
 
 @Composable
 internal fun Settings(home:Family,wide:Boolean,silence:()->Unit,time:Daylight) {
+    val top: @Composable ()->Unit = { SettingsMenu(home,wide) }
+    val pane=home.settingsPage.pane
+    if(pane==null) HouseSettings(home,wide,silence,time,top)
+    else BoxWithConstraints { ArcadeSettings(rememberArcade().graph,pane,wide && maxWidth>=740.dp,top) }
+}
+
+@Composable
+private fun SettingsMenu(home:Family,wide:Boolean) {
+    val p=palette
+    Column(Modifier.fillMaxWidth().padding(start=10.dp,end=10.dp,top=10.dp,bottom=8.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+        home.interrupted?.let { left ->
+            val to=if(left==ArcadePage.TELEMETRY) "Telemetry Lab" else "your game"
+            Pill("‹ Back to $to",false,Modifier.padding(bottom=8.dp),ground=p.butter) {
+                home.back()
+                home.sound(Cue.Drop)
+            }
+        }
+        Row(Modifier.widthIn(max=if(wide) 760.dp else 530.dp).fillMaxWidth().height(IntrinsicSize.Min).semantics { selectableGroup() },
+            horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            for(page in SettingsPage.entries) {
+                val on=page==home.settingsPage
+                val shape=RoundedCornerShape(18.dp)
+                val cell=Modifier.weight(1f).fillMaxHeight().heightIn(min=48.dp).clip(shape).background(if(on) p.sage else p.card)
+                    .border(if(on) 2.5.dp else 1.dp,if(on) p.primary else p.edge,shape)
+                    .semantics { selected=on }
+                    .clickable(role=Role.Tab) {
+                        if(!on) home.sound(Cue.Drop)
+                        home.error=null
+                        home.settingsPage=page
+                    }.padding(horizontal=3.dp,vertical=6.dp)
+                val name: @Composable ()->Unit = {
+                    Text(page.title,style=if(wide) type.labelMedium else type.labelSmall,textAlign=TextAlign.Center)
+                }
+                if(wide) Row(cell,Arrangement.spacedBy(6.dp,Alignment.CenterHorizontally),Alignment.CenterVertically) {
+                    Doodle(page.icon,Modifier.size(28.dp))
+                    name()
+                } else Column(cell,Arrangement.spacedBy(3.dp,Alignment.CenterVertically),Alignment.CenterHorizontally) {
+                    Doodle(page.icon,Modifier.size(27.dp))
+                    name()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HouseSettings(home:Family,wide:Boolean,silence:()->Unit,time:Daylight,top:@Composable ()->Unit) {
     val p=palette
     val context=LocalContext.current
     val view=LocalView.current
@@ -63,22 +121,20 @@ internal fun Settings(home:Family,wide:Boolean,silence:()->Unit,time:Daylight) {
             Paper {
                 Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
                     Text("Make it yours",style=type.titleLarge)
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                        for(theme in Theme.entries) {
-                            val chosen=theme==store.theme
-                            val shape=RoundedCornerShape(15.dp)
-                            Column(Modifier.weight(1f).clip(shape).background(if(chosen) p.sage else p.paper)
-                                .border(if(chosen) 2.5.dp else 1.dp,if(chosen) p.primary else p.edge,shape)
-                                .semantics { selected=chosen }
-                                .clickable(role=Role.RadioButton) { store.appearance(theme); home.sound(Cue.Chime) }
-                                .padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally,
-                                verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                                CompositionLocalProvider(LocalPalette provides theme.palette()) {
-                                    Playroom(home.selected?.room ?: Room.nursery,time,home.selected?.portrait() ?: Portrait(),
-                                        Modifier.fillMaxWidth().height(75.dp).clip(RoundedCornerShape(12.dp)),frozen)
-                                }
-                                Text(theme.label(),style=type.labelSmall,textAlign=TextAlign.Center)
+                    Cells(Theme.entries,72.dp) { theme,cell ->
+                        val chosen=theme==store.theme
+                        val shape=RoundedCornerShape(15.dp)
+                        Column(cell.clip(shape).background(if(chosen) p.sage else p.paper)
+                            .border(if(chosen) 2.5.dp else 1.dp,if(chosen) p.primary else p.edge,shape)
+                            .semantics { selected=chosen }
+                            .clickable(role=Role.RadioButton) { store.appearance(theme); home.sound(Cue.Chime) }
+                            .padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally,
+                            verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                            CompositionLocalProvider(LocalPalette provides theme.palette()) {
+                                Playroom(home.selected?.room ?: Room.nursery,time,home.selected?.portrait() ?: Portrait(),
+                                    Modifier.fillMaxWidth().height(75.dp).clip(RoundedCornerShape(12.dp)),frozen)
                             }
+                            Text(theme.label(),style=type.labelSmall,textAlign=TextAlign.Center)
                         }
                     }
                     Text("Motion",style=type.labelLarge)
@@ -159,12 +215,15 @@ internal fun Settings(home:Family,wide:Boolean,silence:()->Unit,time:Daylight) {
             if(local && home.error!=null) BackLink("Forget session on this device") { store.signOut() }
         }
         val container=Modifier.widthIn(max=if(split) 1024.dp else 530.dp).fillMaxSize()
-            .then(if(modal) Modifier.clearAndSetSemantics {} else Modifier).verticalScroll(rememberScrollState()).padding(15.dp)
+            .verticalScroll(rememberScrollState()).padding(start=15.dp,end=15.dp,bottom=15.dp,top=7.dp)
         val spacing=Arrangement.spacedBy(14.dp)
-        if(split) Row(container,horizontalArrangement=spacing) {
-            Column(Modifier.weight(1f),verticalArrangement=spacing,content=look)
-            Column(Modifier.weight(1f),verticalArrangement=spacing,content=household)
-        } else Column(container,verticalArrangement=spacing) { look(); household() }
+        Column(Modifier.fillMaxSize().then(if(modal) Modifier.clearAndSetSemantics {} else Modifier),horizontalAlignment=Alignment.CenterHorizontally) {
+            top()
+            if(split) Row(container,horizontalArrangement=spacing) {
+                Column(Modifier.weight(1f),verticalArrangement=spacing,content=look)
+                Column(Modifier.weight(1f),verticalArrangement=spacing,content=household)
+            } else Column(container,verticalArrangement=spacing) { look(); household() }
+        }
 
         if(edit) Sheet("My parent profile","heart",wide,::close) {
             Profile(parent,home.busy,home.error) { fields ->

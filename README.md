@@ -1,12 +1,12 @@
 # Kinling
 
-Raise a little animal with someone you love. Warm an egg together, make honey pancakes, build a wobbly block tower and come back to a note on the fridge. No ads, nothing to buy with real money, and no daily streaks to keep up.
+Raise a little animal with someone you love. Warm an egg together, make honey pancakes, build a wobbly block tower and come back to a note on the fridge. When the kids are asleep, there’s a whole puzzle arcade for the grown-ups, and every round fills the family’s coin jar. No ads, nothing to buy with real money, and no daily streaks to keep up.
 
 Native Android 8+ and Waydroid. Choose Storybook, Stickerbook or Cottage, then pick how much motion and sound you want.
 
 <p>
   <img src="docs/screenshots/nursery_live_portrait.png" width="31%" alt="Mochi planning a star hunt over honey pancakes">
-  <img src="docs/screenshots/minigame_portrait.png" width="31%" alt="Catch smiling stars over the hills at dusk">
+  <img src="docs/screenshots/games_hub_portrait.png" width="31%" alt="The Games tab with Block, Crystal and Words, each paused with its score, and 120 coins in the jar">
   <img src="docs/screenshots/scrapbook_notes_portrait.png" width="31%" alt="Fridge notes from Mochi about the day with Mama">
 </p>
 
@@ -27,15 +27,48 @@ Panda, red panda, fox, bunny, bear, kitten, puppy, penguin, otter, froglet, bat,
 
 ## One jar of coins
 
-The whole household shares one jar. Peek-a-Boo, Block Tower and Star Catch fill it, and special treats and baths cost a few coins. Toast, a simple rinse, sleep, cuddles and every game are always free, so an empty jar never leaves a kid hungry.
+The whole household shares one jar. Every game in the **Games** tab fills it, and special treats and baths cost a few coins. Toast, a simple rinse, sleep, cuddles and every game are always free, so an empty jar never leaves a kid hungry.
 
-Games work with touch, a mouse or a keyboard. Press Space or Enter to act and use the arrow keys to reach for stars.
+Coins you earn offline wait on your phone and reach the jar once when you’re back.
+
+### Play with your kid
+
+Peek-a-Boo, Block Tower and Star Catch are short games for two. Tell your kid about a round afterwards and they’ll remember it. They work with touch, a mouse or a keyboard. Press Space or Enter to act and use the arrow keys to reach for stars.
+
+<img src="docs/screenshots/minigame_portrait.png" width="31%" alt="Catch smiling stars over the hills at dusk">
+
+### Puzzle arcade
+
+![Block, Crystal and Words in the Storybook theme](docs/screenshots/nullblock_storybook.png)
+
+Three full puzzle games with 15 modes, from [NullBlock](https://github.com/Dynahimself/nullblock). They play offline, and each keeps its own paused run while you look after your kid.
+
+| | Block | Crystal | Words |
+| --- | --- | --- | --- |
+| How it plays | Fit pieces on an 8×8 board and clear lines | Swap gems to match three or more | Swipe hidden words in eight directions |
+| Everyday modes | Pure, Daily, Zen, Blitz | Classic, Daily, Zen, Blitz | Classic, Daily, Zen, Blitz |
+| Special mode | **Flux**: special tiles and chain reactions | **Arcane**: five gem colors and two abilities | **Cipher**: clues in place of the word list |
+
+Puzzles wear your Kinling theme by default and change along with it. You can also pick Storybook, Stickerbook, Cottage or one of ten other themes just for the arcade.
+
+The **Telemetry Lab** shows how you play: heatmaps, thinking times, piece and gem statistics, a reading compass for Words, and every finished run with its seed to replay. Moves are stored only on your phone, and you can export them as JSON or CSV. For the coins, your server gets the game, mode, score and time of a finished run, and which kid you had open.
+
+## One settings menu
+
+| Page | What’s there |
+| --- | --- |
+| **Kinling** | Theme, motion, sounds and vibration, care alerts and quiet hours, your profile, the household, the widget |
+| **Arcade look** | Arcade theme, block textures, gem finishes and shapes, letter tiles, board surface, with a live preview |
+| **Arcade feel** | Animation and effects, how Block deals its pieces, swap hints, sound packs and volume, haptics, tray and live stats |
+| **Arcade data** | Export runs, read how dealing and scoring work, or reset arcade stats |
+
+Resetting arcade stats deletes your puzzle runs and boards from this phone. Your kids, coins and settings stay.
 
 ## Care alerts
 
 Kinling can knock when a kid needs a bath, gets really hungry, is ready for bed, wants a cuddle, is about to hatch or has left you a note. Tap an alert to go straight to that kid. It disappears once any parent has helped.
 
-The same need of the same kid never asks twice within three hours. Under **Settings → Care alerts** you can pick quiet hours, choose what may knock or turn alerts off. On Android 13 and later, tap **Allow notifications** there first.
+The same need of the same kid never asks twice within three hours. Under **Settings → Kinling → Care alerts** you can pick quiet hours, choose what may knock or turn alerts off. On Android 13 and later, tap **Allow notifications** there first.
 
 Alerts come from your own server, with no push service in between. The app listens live for about ten minutes after you leave it, and on Waydroid for as long as it runs. After that, Android checks roughly every 30 minutes for the kid you last had open.
 

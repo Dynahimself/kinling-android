@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.style.TextAlign
@@ -24,8 +25,9 @@ val type
 
 fun Enum<*>.label() = name.lowercase().replace('_', ' ').replaceFirstChar { it.titlecase() }
 
+/** Without [inset] the content reaches the edges of the window and minds the system bars itself. */
 @Composable
-fun Page(framed: Boolean = true, content: @Composable BoxScope.() -> Unit) {
+fun Page(framed: Boolean = true, inset: Boolean = true, content: @Composable BoxScope.() -> Unit) {
     val p = palette
     val paper = remember(p) { Sketch(p) }
     Box(Modifier.fillMaxSize().background(p.paper)) {
@@ -82,7 +84,7 @@ fun Page(framed: Boolean = true, content: @Composable BoxScope.() -> Unit) {
             }
         }
         Box(
-            Modifier.fillMaxSize().safeDrawingPadding().imePadding(),
+            Modifier.fillMaxSize().then(if (inset) Modifier.safeDrawingPadding().imePadding() else Modifier),
             contentAlignment = Alignment.Center,
             content = content,
         )
@@ -422,4 +424,21 @@ fun BackLink(text: String, onClick: () -> Unit) {
             Modifier.clickable(role = Role.Button, onClick = onClick)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
     )
+}
+
+/** "Peek-a-Boo" may break after a hyphen, not inside the Boo. */
+internal fun String.hyphens() = replace("-", "-\u200b")
+
+/** [items] side by side in equal cells. Where large print leaves a cell less than [least], they fold into a second row. */
+@Composable
+internal fun <T> Cells(items: List<T>, least: Dp, cell: @Composable (T, Modifier) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val across = if (maxWidth / items.size < least * LocalDensity.current.fontScale) (items.size + 1) / 2 else items.size
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (row in items.chunked(across)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (item in row) cell(item, Modifier.weight(1f))
+                if (row.size < across) Spacer(Modifier.weight((across - row.size).toFloat()))
+            }
+        }
+    }
 }

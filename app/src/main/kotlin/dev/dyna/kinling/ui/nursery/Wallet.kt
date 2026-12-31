@@ -169,9 +169,16 @@ internal fun ShortagePrompt(home: Family, missing: Shortage) {
     }
 }
 
+/** The jar belongs to the household, so it opens without a kid as well. */
+@Composable
+internal fun CoinJarSheet(home: Family, wide: Boolean) = Sheet("Our coin jar", "coin", wide, {
+    home.panel = null
+    home.error = null
+}) { CoinJar(home) }
+
 /** What's in the jar, and where it came from. */
 @Composable
-internal fun CoinJar(home: Family) {
+private fun CoinJar(home: Family) {
     val p = palette
     val coins = home.coins ?: 0
     var recent by remember { mutableStateOf<List<WalletEvent>?>(null) }

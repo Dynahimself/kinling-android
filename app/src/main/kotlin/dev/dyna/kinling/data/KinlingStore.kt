@@ -142,6 +142,19 @@ class KinlingStore(context: Context) {
         edit.apply()
     }
 
+    /** Arcade runs that were already paid. A run comes back from its last save if the app dies right after it ended. */
+    private var paid = prefs.getString("paid_runs", null)?.split(',').orEmpty()
+
+    /** [bank] for a run with a name of its own. False if it was banked before, and then nothing changes. */
+    @Synchronized
+    fun bankOnce(id: String, run: EarnRequest): Boolean {
+        if (id in paid) return false
+        paid = (paid + id).takeLast(64)
+        owed = owed + run
+        owed(owed).putString("paid_runs", paid.joinToString(",")).apply()
+        return true
+    }
+
     /**
      * Whoever takes [run] off the list may send it, once. Written to disk before returning, because
      * after a crash an unpaid round is a pity and a round paid twice is a bug. Not for the main thread.

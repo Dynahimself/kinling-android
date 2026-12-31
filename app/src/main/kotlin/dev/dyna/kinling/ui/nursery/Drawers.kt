@@ -49,7 +49,7 @@ internal fun NurseryOverlay(home: Family, kid: KidSummary,wide: Boolean) {
             }
         }
         panel==Panel.Notes -> Sheet("Fridge notes","note",wide,::close) { Notes(home,kid) }
-        panel==Panel.Coins -> Sheet("Our coin jar","coin",wide,::close) { CoinJar(home) }
+        panel==Panel.Coins -> CoinJarSheet(home,wide)
         panel==Panel.Clothes -> Sheet("Wardrobe","crown",wide,::close) { Wardrobe(home,kid) }
         panel!=null -> {
             val (title,icon)=when(panel) {

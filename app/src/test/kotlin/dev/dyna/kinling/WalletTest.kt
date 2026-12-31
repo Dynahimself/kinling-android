@@ -25,115 +25,7 @@ import org.robolectric.annotation.*
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w390dp-h844dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class WalletTest : ActivityHarness() {
-    private lateinit var kid: KidSummary
-    /** Null is a server from before there were coins. */
-    @Volatile private var jar: Int? = 120
-    /** Whether hearing about a game fills the jar, as the real server does. */
-    @Volatile private var paysWhenTold = true
-    @Volatile private var refuse = false
-    @Volatile private var capped = false
-    /** Holds back the first payout's reply, the way a phone network might. */
-    @Volatile private var slow = false
-    /** Keeps a finished payout or visit from being answered until it opens. */
-    @Volatile private var holdPayout: CountDownLatch? = null
-    @Volatile private var holdVisit: CountDownLatch? = null
-    /** What happens to a payout after the server wrote it down. */
-    @Volatile private var mishap: ((MockResponse) -> MockResponse)? = null
-    /** Whether the socket says hello, which makes the app look around again. */
-    @Volatile private var greets = false
-    private val recounts = AtomicInteger()
-    private val looks = AtomicInteger()
-    @Volatile private var live: WebSocket? = null
-    private val told = CopyOnWriteArrayList<JSONObject>()
-    private val banked = CopyOnWriteArrayList<JSONObject>()
-
-    private fun wallet() = """{"coins":$jar,"recent":[
-        {"id":"w2","parent_name":"Sam","delta":24,"source":"star_catch","detail":"Star Catch (score 21)","created_at":"2026-12-30T16:00:00Z"},
-        {"id":"w1","parent_name":"Alex","delta":-10,"source":"feed","detail":"Honey Pancakes for Mochi","created_at":"2026-12-30T15:00:00Z"}]}"""
-
-    private fun detail() = Nursery(listOf(kid), session.householdName).json().getJSONArray("kids").getJSONObject(0).apply {
-        put("personality", JSONObject("""{"warmth":64,"curiosity":58,"playfulness":61,"bravery":47,"gentleness":72,"expressiveness":59}"""))
-        for (key in listOf("favorites", "unread_notes", "co_parents", "recent_journal")) put(key, JSONArray())
-    }
-
-    private fun interact(body: JSONObject): MockResponse {
-        told += body
-        val cost = Catalog.bundled(app).option(body.optString("option_id"))?.cost ?: 0
-        val before = jar
-        if (refuse) return MockResponse().setResponseCode(409).setBody("""{"code":"asleep","detail":"Shhh, sleeping."}""")
-        if (before != null && cost > before)
-            return MockResponse().setResponseCode(409).setBody("""{"code":"insufficient_coins","detail":"You need $cost coins (you have $before)","required":$cost,"balance":$before}""")
-        val game = body.optJSONObject("minigame_result")
-        val delta = if (before == null) 0 else if (game != null && paysWhenTold && !capped) Coins.worth(game.getString("game"), game.getInt("score")) else -cost
-        if (before != null) jar = before + delta
-        val effects = if (game != null && paysWhenTold) """[{"type":"coins_earned","summary":"Earned $delta coins!"}]""" else "[]"
-        val now = jar
-        holdVisit?.await(5, TimeUnit.SECONDS)
-        val coins = if (before == null) "" else ""","household_coins":$now,"coins_delta":$delta"""
-        return MockResponse().setBody("""{"kid":${detail()},"reply":{"text":"Again, again!","emote":"giggle","mood":"happy","pose":"wave"},"tool_effects":$effects,"stage_up":null,"journal_entry":{"id":"j${told.size}","kid_id":"k1","parent_id":"p1","parent_name":"Alex","action_type":"feed","option_id":null,"kid_reply":"Again, again!","mood":"happy","emote":"giggle","tool_effects":[],"created_at":"2026-12-30T16:00:00Z"},"llm_used":true$coins}""")
-    }
-
-    private fun household() = object : Dispatcher() {
-        override fun dispatch(request: RecordedRequest): MockResponse {
-            val path = request.path!!.removePrefix("/api/v1").substringBefore('?')
-            val body = if (request.body.size == 0L) JSONObject() else JSONObject(request.body.readUtf8())
-            return when (path) {
-                "/ws" -> MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
-                    override fun onOpen(webSocket: WebSocket, response: Response) {
-                        live = webSocket
-                        if (greets) webSocket.send(CONNECTED)
-                    }
-                })
-                "/kids" -> MockResponse().setBody(Nursery(listOf(kid), session.householdName, jar).json().toString()).also { looks.incrementAndGet() }
-                "/kids/k1" -> MockResponse().setBody(detail().toString())
-                "/kids/k1/interact" -> interact(body)
-                "/wallet" -> MockResponse().setBody(wallet()).also { recounts.incrementAndGet() }
-                "/wallet/earn" -> {
-                    val earned = if (capped) 0 else Coins.worth(body.getString("source"), body.getInt("score"))
-                    jar = jar!! + earned
-                    val reply = MockResponse().setBodyDelay(if (slow && banked.isEmpty()) 400 else 0, TimeUnit.MILLISECONDS)
-                        .setBody("""{"coins":$jar,"earned":$earned,"capped":$capped,"note":"Earned $earned coins!"}""")
-                    banked += body
-                    holdPayout?.await(5, TimeUnit.SECONDS)
-                    mishap?.invoke(reply) ?: reply
-                }
-                "/catalog" -> MockResponse().setBody(app.assets.open("catalog.json").bufferedReader().use { it.readText() })
-                else -> MockResponse().setResponseCode(503)
-            }
-        }
-    }
-
-    private fun launch(coins: Int? = 120, k: KidSummary = mochi, before: () -> Unit = {}) {
-        jar = coins
-        kid = k
-        app.store.signIn(server.url("/").toString(), session)
-        server.dispatcher = household()
-        before()
-        launchApp()
-        focus()
-        item("Fridge notes, ${kid.unreadNotesCount} unread")
-    }
-
-    private fun playStars() {
-        click("Star Catch")
-        click("Start playing")
-        advance(200)
-        val board = item("Play. Tap the drifting stars. How many can we gather in 15 seconds?")
-        for (star in board.config[androidx.compose.ui.semantics.SemanticsActions.CustomActions].take(3)) star.action()
-        advance(15200)
-        item("Score 3")
-    }
-
-    private fun waitFor(what: String, ready: () -> Boolean) {
-        val until = System.nanoTime() + 6_000_000_000L
-        while (!ready()) {
-            check(System.nanoTime() < until) { what }
-            advance(20)
-            Thread.sleep(5)
-        }
-    }
-
+class WalletTest : JarHarness() {
     @Test
     fun aToldRoundIsPaidByItsVisitOnly() {
         launch()
@@ -362,15 +254,6 @@ class WalletTest : ActivityHarness() {
 
     // -- Slow replies and newer news ----------------------------------------------------------
 
-    private fun pay(coins: Int) =
-        live!!.send("""{"type":"wallet_updated","payload":{"coins":$coins,"delta":0,"parent_name":"Sam","source":"feed","detail":"Honey Pancakes for Mochi"}}""")
-
-    /** Long enough for anything already on its way to arrive. */
-    private fun linger() = repeat(30) {
-        advance(20)
-        Thread.sleep(10)
-    }
-
     @Test
     fun aSlowPayoutNeverHidesNewerLiveCoins() {
         launch()
@@ -449,59 +332,6 @@ class WalletTest : ActivityHarness() {
     // -- Out of reach -------------------------------------------------------------------------
 
     private val run = EarnRequest("star_catch", "minigame", 7, 15, "k1")
-    private val scopes = mutableListOf<CoroutineScope>()
-
-    @After
-    fun closeHomes() = scopes.forEach { it.cancel() }
-
-    /** What a freshly started app would know, and nothing else. The one before it is gone. */
-    private fun restart(http: okhttp3.OkHttpClient = transport): Family {
-        closeHomes()
-        val store = KinlingStore(app)
-        val scope = CoroutineScope(Dispatchers.Main).also(scopes::add)
-        return Family(store, session, scope, Catalog.bundled(app), KinlingApiClient(store.server, session.token, http)) {}
-    }
-
-    /** One address only. After a timeout OkHttp tries a name's next one, where this server isn't listening. */
-    private val here get() = "http://127.0.0.1:${server.port}"
-
-    private fun signInHere() {
-        jar = 120
-        kid = mochi
-        server.dispatcher = household()
-        val store = KinlingStore(app)
-        store.signIn(here, session)
-        store.cache(Nursery(listOf(mochi), session.householdName, 120))
-    }
-
-    /** Every connection fails with [failure] before a single byte is sent. */
-    private fun offline(failure: () -> IOException, tries: AtomicInteger) = transport.newBuilder()
-        .connectionPool(okhttp3.ConnectionPool())
-        .dns(object : Dns {
-            override fun lookup(hostname: String): List<InetAddress> {
-                failure().let {
-                    if (it is UnknownHostException) {
-                        tries.incrementAndGet()
-                        throw it
-                    }
-                }
-                return Dns.SYSTEM.lookup(hostname)
-            }
-        })
-        .socketFactory(object : SocketFactory() {
-            override fun createSocket() = object : Socket() {
-                override fun connect(endpoint: SocketAddress?, timeout: Int) {
-                    tries.incrementAndGet()
-                    throw failure()
-                }
-            }
-            override fun createSocket(host: String?, port: Int) = throw UnsupportedOperationException()
-            override fun createSocket(host: String?, port: Int, near: InetAddress?, nearPort: Int) = throw UnsupportedOperationException()
-            override fun createSocket(host: InetAddress?, port: Int) = throw UnsupportedOperationException()
-            override fun createSocket(host: InetAddress?, port: Int, near: InetAddress?, nearPort: Int) = throw UnsupportedOperationException()
-        })
-        .build()
-
     @Test
     fun offlineRoundsOutliveRestartsAndArePaidOnce() {
         val second = run.copy(score = 0)
@@ -672,9 +502,5 @@ class WalletTest : ActivityHarness() {
         linger()
         assertTrue("Paid by the visit and the bank", banked.isEmpty())
         assertEquals(1, told.size)
-    }
-
-    private companion object {
-        const val CONNECTED = """{"type":"connected","payload":{"parent_id":"p1","online_parent_ids":["p1"]}}"""
     }
 }

@@ -29,9 +29,14 @@ import dev.dyna.kinling.net.*
 import dev.dyna.kinling.ui.*
 import dev.dyna.kinling.ui.adopt.AdoptScreen
 import dev.dyna.kinling.ui.connect.*
+import dev.dyna.kinling.ui.games.LocalArcade
 import dev.dyna.kinling.ui.theme.*
+import dev.dyna.nullblock.ArcadeHost
+import dev.dyna.nullblock.ui.theme.LocalHouse
 import java.time.Duration
 import kotlin.math.abs
+import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -73,6 +78,11 @@ internal val mochi =
 )
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ScreensScreenshotTest : TidyLooper() {
+    private val arcade by lazy { ArcadeHost(RuntimeEnvironment.getApplication()) }
+
+    @After
+    fun closeArcade() = runBlocking { arcade.close() }
+
     private fun render(
         file: String?,
         width: Int = 390,
@@ -87,7 +97,7 @@ class ScreensScreenshotTest : TidyLooper() {
         activity.setContentView(view)
         view.setContent {
             KinlingTheme(theme) {
-                CompositionLocalProvider(LocalMotion provides Motion.STILL) {
+                CompositionLocalProvider(LocalMotion provides Motion.STILL, LocalArcade provides arcade, LocalHouse provides theme) {
                     val framed = file == "connect_portrait" || file?.startsWith("parent_picker") == true
                     Page(framed = framed) { screen() }
                 }

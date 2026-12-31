@@ -27,14 +27,19 @@ import dev.dyna.kinling.ui.theme.Pigment as P
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import dev.dyna.kinling.data.Catalog
+import dev.dyna.kinling.ui.games.*
 import dev.dyna.kinling.ui.nursery.*
 import dev.dyna.kinling.ui.scrapbook.*
 import dev.dyna.kinling.ui.settings.*
 import dev.dyna.kinling.widget.Widgets
+import dev.dyna.nullblock.ArcadeHost
+import dev.dyna.nullblock.ui.theme.LocalHouse
 
 internal enum class Tab {
     Nursery,
+    Games,
     Scrapbook,
     Settings,
 }
@@ -43,7 +48,7 @@ internal enum class Tab {
 private const val LINGER = 10 * 60_000L
 
 @Composable
-fun KinlingRoot(store: KinlingStore, player: PcmPlayer, link: String? = null, consumed: () -> Unit = {}) {
+fun KinlingRoot(store: KinlingStore, player: PcmPlayer, arcade: ArcadeHost, link: String? = null, consumed: () -> Unit = {}) {
     val context = LocalContext.current
     val sound: (Cue) -> Unit = { if (store.sound) player.play(it) }
     LaunchedEffect(store.widget, store.theme, store.session?.token) {
@@ -56,8 +61,8 @@ fun KinlingRoot(store: KinlingStore, player: PcmPlayer, link: String? = null, co
             .collect { CareNotifier.family(context, store) }
     }
     KinlingTheme(store.theme) {
-        CompositionLocalProvider(LocalMotion provides store.motion) {
-            Page(framed = store.session == null) {
+        CompositionLocalProvider(LocalMotion provides store.motion, LocalArcade provides arcade, LocalHouse provides store.theme) {
+            Page(framed = store.session == null, inset = store.session == null) {
                 val session = store.session
                 if (session == null) Connect(store, sound)
                 else key(session.token, store.server) {
@@ -102,6 +107,7 @@ fun KinlingRoot(store: KinlingStore, player: PcmPlayer, link: String? = null, co
                             consumed()
                         }
                     }
+                    OpenDoor(home)
                     Household(home, player::silence)
                 }
             }
@@ -113,15 +119,23 @@ fun KinlingRoot(store: KinlingStore, player: PcmPlayer, link: String? = null, co
 internal fun Household(home: Family, silence: () -> Unit = {}, time: Daylight = roomLight()) {
     val tab = home.tab
     val kid = home.selected
-    BackHandler(!home.adopting && tab != Tab.Nursery) { home.navigate(Tab.Nursery) }
-    if (home.adopting) {
-        AdoptScreen(home.busy,home.error,{
-            home.adopting = false
-            home.error = null
-        },home.catalog::nature,home::adopt)
+    BackHandler(!home.adopting && tab != Tab.Nursery) { home.back() }
+    home.arcade?.let { page ->
+        // Nothing of the house is composed meanwhile, so nothing of it draws.
+        Arcade(home, page)
         return
     }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val inside = Modifier.fillMaxSize().safeDrawingPadding().imePadding()
+    if (home.adopting) {
+        Box(inside, contentAlignment = Alignment.Center) {
+            AdoptScreen(home.busy,home.error,{
+                home.adopting = false
+                home.error = null
+            },home.catalog::nature,home::adopt)
+        }
+        return
+    }
+    BoxWithConstraints(inside) {
         val wide = Host.wide(maxWidth.value,maxHeight.value)
         val covered = home.panel != null || home.game != null || home.celebration != null
         Box(if(covered) Modifier.clearAndSetSemantics {} else Modifier) {
@@ -131,6 +145,7 @@ internal fun Household(home: Family, silence: () -> Unit = {}, time: Daylight = 
             }) { split ->
                 when {
                     tab == Tab.Settings -> Settings(home, split, silence, time)
+                    tab == Tab.Games -> GamesHub(home, kid, split)
                     kid == null -> ScrollPage {
                         Kinling(Portrait(Species.bunny, stage = Stage.egg), Modifier.size(200.dp))
                         Text(home.session.householdName,style=type.headlineMedium,textAlign=TextAlign.Center)
@@ -152,7 +167,7 @@ internal fun Household(home: Family, silence: () -> Unit = {}, time: Daylight = 
         }
         if (kid != null) key(kid.id) {
             NurseryOverlay(home,kid,wide)
-        }
+        } else if (home.panel == Panel.Coins) CoinJarSheet(home, wide)
     }
 }
 
@@ -177,6 +192,8 @@ internal fun Shell(tab: Tab, navigate: (Tab) -> Unit, content: @Composable (Bool
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { content(true) }
             }
         } else {
+            // Four names in a row, on a small phone or in large print.
+            val tight = maxWidth.value / LocalDensity.current.fontScale < 350
             Column(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                     content(false)
@@ -185,7 +202,8 @@ internal fun Shell(tab: Tab, navigate: (Tab) -> Unit, content: @Composable (Bool
                     Modifier.fillMaxWidth().background(palette.card).padding(7.dp),
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    for (item in Tab.entries) NavItem(item, tab, Modifier.weight(1f), navigate)
+                    // Each gets the room its name needs, so large print still fits a small phone.
+                    for (item in Tab.entries) NavItem(item, tab, Modifier.weight(item.name.length + 4f), navigate, tight)
                 }
             }
         }
@@ -193,7 +211,7 @@ internal fun Shell(tab: Tab, navigate: (Tab) -> Unit, content: @Composable (Bool
 }
 
 @Composable
-private fun NavItem(item: Tab, tab: Tab, mod: Modifier, choose: (Tab) -> Unit) {
+private fun NavItem(item: Tab, tab: Tab, mod: Modifier, choose: (Tab) -> Unit, tight: Boolean = false) {
     val p = palette
     val brush = remember(p) { Sketch(p) }
     Column(
@@ -215,6 +233,7 @@ private fun NavItem(item: Tab, tab: Tab, mod: Modifier, choose: (Tab) -> Unit) {
                             stroke("M-18,0 L0,-16 L18,0", P.coral, 4f)
                             heart(0f, 5f, .61f, P.coral)
                         }
+                        Tab.Games -> doodle("arcade")
                         Tab.Scrapbook -> {
                             box(-15f, -16f, 30f, 34f, 5f, sky, rim, 2.5f)
                             dash(-8f, -15f, -8f, 17f, rim, 2f)
@@ -228,6 +247,6 @@ private fun NavItem(item: Tab, tab: Tab, mod: Modifier, choose: (Tab) -> Unit) {
                 }
             }
         }
-        Text(item.name, style = type.labelMedium, textAlign = TextAlign.Center)
+        Text(item.name, style = if (tight) type.labelSmall else type.labelMedium, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
     }
 }

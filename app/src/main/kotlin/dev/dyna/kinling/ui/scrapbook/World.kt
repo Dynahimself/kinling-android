@@ -239,8 +239,7 @@ private fun Records(stats:ActionStats,catalog:Catalog,modifier:Modifier=Modifier
                         else -> "star"
                     },Modifier.size(38.dp))
                     Text("$score",style=type.headlineMedium)
-                    // "Peek-a-Boo" may break after a hyphen, not inside the Boo.
-                    Text((catalog.option(game)?.label ?: game.words()).replace("-","-\u200b"),style=type.labelSmall,textAlign=TextAlign.Center)
+                    Text((catalog.option(game)?.label ?: game.words()).hyphens(),style=type.labelSmall,textAlign=TextAlign.Center)
                 }
             }
             if(rituals.isNotEmpty()) {

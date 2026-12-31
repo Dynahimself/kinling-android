@@ -90,27 +90,24 @@ internal fun CareAlerts(home: Family) {
                 }
             }
             Text("Knock for", style = type.labelLarge)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (topic in AlertTopic.entries) {
-                    val on = topic !in store.muted
-                    val shape = RoundedCornerShape(16.dp)
-                    Column(
-                        Modifier.weight(1f)
-                            .clip(shape)
-                            .background(if (on) p.sage else p.paper)
-                            .border(if (on) 2.5.dp else 1.dp, if (on) p.primary else p.edge, shape)
-                            .toggleable(on, role = Role.Switch) {
-                                store.mute(topic, !it)
-                                home.sound(Cue.Drop)
-                            }
-                            .padding(vertical = 7.dp, horizontal = 2.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
-                    ) {
-                        Doodle(topic.motif, Modifier.size(34.dp).alpha(if (on) 1f else .4f))
-                        Text(topic.label, style = type.labelMedium, textAlign = TextAlign.Center)
-                        Text(if (on) "On" else "Off", style = type.labelSmall, color = p.quiet)
-                    }
+            Cells(AlertTopic.entries, 52.dp) { topic, cell ->
+                val on = topic !in store.muted
+                val shape = RoundedCornerShape(16.dp)
+                Column(
+                    cell.clip(shape)
+                        .background(if (on) p.sage else p.paper)
+                        .border(if (on) 2.5.dp else 1.dp, if (on) p.primary else p.edge, shape)
+                        .toggleable(on, role = Role.Switch) {
+                            store.mute(topic, !it)
+                            home.sound(Cue.Drop)
+                        }
+                        .padding(vertical = 7.dp, horizontal = 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Doodle(topic.motif, Modifier.size(34.dp).alpha(if (on) 1f else .4f))
+                    Text(topic.label, style = type.labelMedium, textAlign = TextAlign.Center)
+                    Text(if (on) "On" else "Off", style = type.labelSmall, color = p.quiet)
                 }
             }
             Text("Cuddles and eggs about to hatch always get through.", style = type.labelMedium, color = p.quiet)

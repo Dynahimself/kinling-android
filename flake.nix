@@ -9,7 +9,7 @@
     { self, nixpkgs }:
     let
       version = "1.2.0";
-      apkHash = "sha256-IZTDCzIjZ93EAmqViMDGHSlnIj++4skkOYvJlTO3D8I=";
+      apkHash = "sha256-6hjEWAJSG4uG0HbwmACu5HFTWozow1VvsVDQEKMmNR8=";
 
       systems = [
         "x86_64-linux"

@@ -70,7 +70,7 @@ class CareAlertsTest : ActivityHarness() {
     private fun waitFor(what: String, ready: () -> Boolean) {
         val until = System.nanoTime() + 6_000_000_000L
         while (!ready()) {
-            check(System.nanoTime() < until) { what }
+            check(System.nanoTime() < until) { "$what. In the shade: ${shade()}, alerts: ${app.store.nursery?.kids?.map { it.careAlerts }}, calls: $calls, closed: ${closed.size}" }
             advance(20)
             Thread.sleep(5)
         }

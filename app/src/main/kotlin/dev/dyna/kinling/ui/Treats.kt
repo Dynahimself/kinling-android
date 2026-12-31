@@ -35,6 +35,19 @@ internal fun Sketch.treat(tag: String?): Boolean {
             box(-15f, -19f, 30f, 8f, 3f, rose, rim, 2.5f)
             dash(-14f, -2f, -14f, 9f, fade(P.icing, 210), 3.4f)
         }
+        "arcade" -> {
+            shape("M-13,-9 H13 C24,-9 25,17 16,17 C10,17 10,9 6,9 H-6 C-10,9 -10,17 -16,17 C-25,17 -24,-9 -13,-9Z", lilac, rim, 2.6f)
+            stroke("M-11,-4 V6 M-16,1 H-6", card, 4.4f)
+            heart(11f, 1f, .52f, P.coral)
+            stroke("M0,-9 Q0,-15 6,-15 Q11,-15 11,-20", rim, 2.4f)
+        }
+        "chart" -> {
+            box(-20f, -18f, 40f, 37f, 6f, card, rim, 2.6f)
+            box(-13f, 3f, 7f, 11f, 2f, P.lake)
+            box(-3f, -4f, 7f, 18f, 2f, P.coral)
+            box(7f, -11f, 7f, 25f, 2f, P.marigold)
+            stroke("M-14,-4 L-2,-11 L5,-13", P.moss, 2.4f)
+        }
         "sun", "sunbeam" -> {
             for (i in 0..7) at(0f, 0f, angle = i * 45f) {
                 shape("M-4,-15 Q0,-25 4,-15Z", P.marigold, rim, 2f)

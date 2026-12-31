@@ -19,6 +19,7 @@ import dev.dyna.kinling.art.Motion
 import dev.dyna.kinling.net.*
 import dev.dyna.kinling.ui.theme.Theme
 import java.time.Duration
+import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.*
 import org.json.*
 import org.junit.Assert.*
@@ -71,6 +72,7 @@ abstract class ActivityHarness : TidyLooper() {
             controller.pause().stop()
             root.end { controller.destroy() }
         }
+        runBlocking { app.arcade.close() }
         server.shutdown()
     }
 
@@ -94,6 +96,17 @@ abstract class ActivityHarness : TidyLooper() {
         controller.restart().start()
         if (intent != null) controller.newIntent(intent)
         controller.resume()
+    }
+
+    protected val window: android.view.Window get() = controller.get().window
+
+    /** The phone is turned, or its window resized. The activity handles that itself and is never made anew. */
+    protected fun turn(across: Boolean) {
+        val before = controller.get()
+        RuntimeEnvironment.setQualifiers(if (across) "+w844dp-h390dp-land" else "+w390dp-h844dp-port")
+        controller.configurationChange()
+        assertSame("The activity was made anew", before, controller.get())
+        advance(200)
     }
 
     protected fun focus(value: Boolean = true) {
