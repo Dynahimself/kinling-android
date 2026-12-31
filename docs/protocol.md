@@ -1,0 +1,409 @@
+# Kinling Protocol Specification (v1)
+
+Shared contract between `kinling-server` (FastAPI + SQLite + WebSocket + NanoGPT LLM brain) and `kinling-android` (Kotlin + Jetpack Compose + Waydroid + Home-Screen Widget).
+
+All timestamps are ISO-8601 UTC strings (e.g. `2026-12-31T14:30:00Z`).
+All error responses return JSON: `{"detail": "human-readable message", "code": "machine_code"}`.
+
+---
+
+## 1. Domain Enums (Wire Values — Never Rename)
+
+- **Species (`species`)**:
+  `panda`, `red_panda`, `fox`, `bunny`, `bear`, `kitten`, `puppy`, `penguin`, `otter`, `froglet`
+- **Coat / Color Variant (`coat`)**:
+  `classic`, `cream`, `cinnamon`, `berry`, `sky`, `moss`
+- **Starting Spark (`spark`)**:
+  `gentle`, `chaotic`, `curious`, `dreamy`, `bold`
+- **Growth Stage (`stage`)**:
+  `egg` (0–49 XP), `baby` (50–199 XP), `toddler` (200–499 XP), `little_kid` (500–999 XP), `big_kid` (1000+ XP)
+- **Mood (`mood`)**:
+  `happy`, `cozy`, `excited`, `curious`, `sleepy`, `hungry`, `messy`, `shy`, `clingy`, `proud`
+- **Pose (`pose`)**:
+  `idle`, `wave`, `eat`, `splash`, `sleep`, `bounce`, `draw`, `cuddle`, `peek`, `think`
+- **Room (`room`)**:
+  `nursery`, `kitchen`, `bath`, `backyard`
+- **Accessory (`accessory`)**:
+  `none`, `leaf_crown`, `star_beanie`, `cozy_scarf`, `rain_hat`, `flower_clip`, `tiny_overalls`, `sleep_cap`, `ribbon_bow`, `explorer_pack`
+- **Avatar Color (`avatar_color`)**:
+  `sage`, `peach`, `sky`, `lavender`, `butter`, `rose`
+- **Avatar Badge (`avatar_badge`)**:
+  `star`, `heart`, `moon`, `leaf`, `sun`, `cloud`
+- **Action Type (`action_type`)**:
+  `feed`, `bath`, `sleep`, `wake`, `play`, `comfort`, `adventure`, `story`, `draw`, `teach`, `chat`, `warm_egg`, `minigame`
+
+---
+
+## 2. Authentication & Parents
+
+### `GET /api/v1/health` (No Auth)
+Returns server status and basic household metadata (never exposes secrets or parent memories).
+```json
+{
+  "ok": true,
+  "app": "kinling-server",
+  "version": "1.0.0",
+  "household_name": "Our Nursery",
+  "llm_configured": true,
+  "model": "deepseek/deepseek-v4.1-flash-1214-uncensored",
+  "parent_count": 2,
+  "kid_count": 1
+}
+```
+
+### `POST /api/v1/auth/verify` (No Auth)
+Request: `{"password": "..."}`
+Response `200`:
+```json
+{
+  "ok": true,
+  "household_name": "Our Nursery",
+  "parents": [
+    {
+      "id": "p_abc",
+      "display_name": "Dyna",
+      "kid_calls_me": "Dada",
+      "avatar_color": "sage",
+      "avatar_badge": "star",
+      "last_seen_at": "2026-12-31T14:30:00Z"
+    }
+  ]
+}
+```
+Response `401`: `{"detail": "Wrong household password", "code": "invalid_password"}`
+
+### `POST /api/v1/auth/session` (No Auth)
+Log in as an existing parent OR create a new parent profile in one step.
+Request (existing parent):
+```json
+{"password": "...", "parent_id": "p_abc"}
+```
+Request (new parent):
+```json
+{
+  "password": "...",
+  "create_parent": {
+    "display_name": "Lily",
+    "kid_calls_me": "Mama",
+    "avatar_color": "rose",
+    "avatar_badge": "heart"
+  }
+}
+```
+Response `200`:
+```json
+{
+  "token": "knl_...",
+  "parent": {
+    "id": "p_xyz",
+    "display_name": "Lily",
+    "kid_calls_me": "Mama",
+    "avatar_color": "rose",
+    "avatar_badge": "heart",
+    "last_seen_at": "2026-12-31T14:30:00Z"
+  },
+  "household_name": "Our Nursery"
+}
+```
+
+### Authenticated Header
+All subsequent endpoints require `Authorization: Bearer <token>`.
+
+### `POST /api/v1/auth/logout`
+Revokes current bearer token. Returns `{"ok": true}`.
+
+### `GET /api/v1/parents`
+Returns `{"parents": [ParentSummary...], "me": ParentSummary}`.
+
+### `PATCH /api/v1/parents/me`
+Body (all optional): `{"display_name": "...", "kid_calls_me": "...", "avatar_color": "...", "avatar_badge": "..."}`
+Returns updated `ParentSummary`.
+
+---
+
+## 3. Kids & Household Nursery
+
+### `GET /api/v1/kids`
+Returns `{"kids": [KidSummary...], "household_name": "..."}`.
+
+`KidSummary`:
+```json
+{
+  "id": "k_123",
+  "name": "Mochi",
+  "species": "panda",
+  "coat": "classic",
+  "spark": "gentle",
+  "stage": "toddler",
+  "growth_xp": 265,
+  "next_stage_xp": 500,
+  "mood": "cozy",
+  "pose": "wave",
+  "room": "nursery",
+  "is_sleeping": false,
+  "equipped_accessory": "leaf_crown",
+  "unlocked_accessories": ["none", "leaf_crown", "sleep_cap"],
+  "needs": {
+    "hunger": 82.0,
+    "energy": 74.0,
+    "hygiene": 91.0,
+    "comfort": 88.0,
+    "curiosity": 65.0
+  },
+  "widget_thought": "Dada! I made a cloud in the bath!",
+  "unread_notes_count": 1,
+  "last_interaction_at": "2026-12-31T14:25:00Z",
+  "last_parent_name": "Lily",
+  "created_at": "2026-12-28T10:00:00Z"
+}
+```
+
+### `POST /api/v1/kids`
+Adopt a new animal-kid (can start as an egg or hatch immediately).
+Request:
+```json
+{
+  "name": "Mochi",
+  "species": "panda",
+  "coat": "classic",
+  "spark": "gentle",
+  "start_as_egg": true
+}
+```
+Response `201`:
+```json
+{
+  "kid": KidDetail,
+  "arrival_reply": {
+    "text": "The warm cream egg wiggles softly in your hands...",
+    "emote": "wiggle",
+    "mood": "cozy",
+    "pose": "cuddle",
+    "doodle_tag": "egg"
+  }
+}
+```
+
+### `GET /api/v1/kids/{kid_id}`
+Returns `KidDetail` (extends `KidSummary`):
+```json
+{
+  "...KidSummary fields...",
+  "personality": {
+    "warmth": 64.0,
+    "curiosity": 58.0,
+    "playfulness": 61.0,
+    "bravery": 47.0,
+    "gentleness": 72.0,
+    "expressiveness": 59.0
+  },
+  "favorites": [
+    {
+      "id": "f_1",
+      "kind": "food",
+      "item": "Honey Pancakes",
+      "sentiment": "loves",
+      "note": "Calls them sunny circles",
+      "created_at": "2026-12-31T14:00:00Z"
+    }
+  ],
+  "my_bond": {
+    "parent_id": "p_abc",
+    "closeness": 68.0,
+    "trust": 74.0,
+    "dynamic_note": "Loves when Dada does silly monster voices at bath time",
+    "interaction_count": 19,
+    "last_seen_at": "2026-12-31T14:20:00Z"
+  },
+  "co_parents": [
+    {
+      "parent_id": "p_xyz",
+      "display_name": "Lily",
+      "kid_calls_me": "Mama",
+      "avatar_color": "rose",
+      "avatar_badge": "heart",
+      "last_interaction_at": "2026-12-31T13:50:00Z",
+      "last_action_summary": "Read a bedtime star story"
+    }
+  ],
+  "recent_journal": [JournalEntry...],
+  "unread_notes": [FridgeNote...]
+}
+```
+
+### `PATCH /api/v1/kids/{kid_id}`
+Update kid settings: `{"name"?, "room"?, "coat"?, "equipped_accessory"?}`. Returns `KidDetail`.
+
+### `POST /api/v1/kids/{kid_id}/hatch`
+Hatch an egg into a `baby`. Returns `InteractionResponse` with the hatching celebration!
+
+### `DELETE /api/v1/kids/{kid_id}`
+Archive/remove a kid from the nursery (requires explicit confirmation in UI). Returns `{"ok": true}`.
+
+---
+
+## 4. Interactions, Activities, Chat & Mini-Games
+
+### `GET /api/v1/catalog`
+Returns all available structured activity options (foods, bath routines, sleep routines, play/adventures, art prompts, comfort actions, mini-games, species metadata, accessories) so the client and server stay 100% in sync while the client also ships built-in defaults.
+
+### `POST /api/v1/kids/{kid_id}/interact`
+Request:
+```json
+{
+  "action_type": "feed",
+  "option_id": "honey_pancakes",
+  "message": "Made you warm pancakes with berries!",
+  "minigame_result": null
+}
+```
+(`option_id`, `message`, and `minigame_result` are all optional depending on `action_type`.)
+`minigame_result` shape: `{"game": "peek_a_boo" | "block_tower" | "music_jam" | "star_catch", "score": 6, "detail": "stacked 6 blocks"}`.
+
+Response `200` (`InteractionResponse`):
+```json
+{
+  "kid": KidDetail,
+  "reply": {
+    "text": "Dada!! Sunny pancakes!! *wiggly paws* Can Mama have one too?",
+    "emote": "nom",
+    "mood": "excited",
+    "pose": "eat",
+    "doodle_tag": "pancake"
+  },
+  "tool_effects": [
+    {"type": "parent_memory_added", "summary": "Remembered you make warm berry pancakes"},
+    {"type": "favorite_learned", "summary": "Loves Honey Pancakes"},
+    {"type": "fridge_note_left", "summary": "Left a note for Lily"}
+  ],
+  "stage_up": {
+    "previous_stage": "baby",
+    "new_stage": "toddler",
+    "unlocked_accessories": ["star_beanie"],
+    "celebration_note": "Mochi can string silly little sentences together now!"
+  },
+  "journal_entry": {
+    "id": "j_99",
+    "kid_id": "k_123",
+    "parent_id": "p_abc",
+    "parent_name": "Dyna",
+    "action_type": "feed",
+    "option_id": "honey_pancakes",
+    "parent_message": "Made you warm pancakes with berries!",
+    "kid_reply": "Dada!! Sunny pancakes!! *wiggly paws* Can Mama have one too?",
+    "mood": "excited",
+    "emote": "nom",
+    "tool_effects": [...],
+    "created_at": "2026-12-31T14:32:00Z"
+  },
+  "llm_used": true
+}
+```
+(`stage_up` is `null` if no stage transition occurred.)
+
+---
+
+## 5. Memories, Scrapbook & Fridge Notes
+
+### `GET /api/v1/kids/{kid_id}/memories`
+Strictly isolates per-parent memory banks: `my_memories` contains ONLY memories for the authenticated parent (`parent_id == me.id`).
+```json
+{
+  "my_memories": [
+    {
+      "id": "m_1",
+      "category": "habit",
+      "fact": "Dada always makes silly monster voices during bubble baths",
+      "emotional_weight": 4,
+      "pinned": true,
+      "source": "llm",
+      "created_at": "2026-12-30T19:00:00Z",
+      "updated_at": "2026-12-30T19:00:00Z"
+    }
+  ],
+  "shared_milestones": [
+    {
+      "id": "s_1",
+      "title": "First Pillow Fort",
+      "detail": "Built a giant blanket cave with both parents during rain",
+      "mood": "proud",
+      "involved_parents": ["Dyna", "Lily"],
+      "created_at": "2026-12-30T21:15:00Z"
+    }
+  ],
+  "favorites": [...],
+  "my_bond": {...}
+}
+```
+
+### `POST /api/v1/kids/{kid_id}/memories`
+Parent adds a manual memory for themselves:
+`{"category": "promise" | "habit" | "moment" | "preference" | "inside_joke", "fact": "...", "emotional_weight": 3, "pinned": false}`
+Returns created `ParentMemory`.
+
+### `PATCH /api/v1/kids/{kid_id}/memories/{memory_id}`
+Update `fact`, `category`, `emotional_weight`, or `pinned`. Returns `404` if memory does not belong to the authenticated parent!
+
+### `DELETE /api/v1/kids/{kid_id}/memories/{memory_id}`
+Deletes the memory. Returns `404` if not owned by authenticated parent!
+
+### `GET /api/v1/kids/{kid_id}/notes`
+Returns `{"notes": [FridgeNote...]}` addressed to the current parent (newest first).
+```json
+{
+  "id": "n_1",
+  "kid_id": "k_123",
+  "from_parent_name": "Dyna",
+  "target_parent_id": "p_xyz",
+  "message": "Mama! Dada and I built a 7-block tower and I didn't even cry when it fell!",
+  "doodle_motif": "blocks",
+  "is_read": false,
+  "created_at": "2026-12-31T14:32:00Z"
+}
+```
+
+### `POST /api/v1/kids/{kid_id}/notes/{note_id}/read`
+Marks a fridge note read. Returns `{"ok": true}`.
+
+### `GET /api/v1/kids/{kid_id}/journal?limit=40&before_id=`
+Paginated shared care & conversation journal: `{"entries": [JournalEntry...], "has_more": false}`.
+
+---
+
+## 6. Home-Screen Widget Snapshot
+
+### `GET /api/v1/widget?kid_id=` (optional `kid_id`, defaults to most recently active kid)
+Ultra-lightweight payload (<1 KB) for Android `AppWidgetProvider` / `WorkManager`:
+```json
+{
+  "kid_id": "k_123",
+  "name": "Mochi",
+  "species": "panda",
+  "coat": "classic",
+  "stage": "toddler",
+  "mood": "cozy",
+  "pose": "wave",
+  "room": "nursery",
+  "is_sleeping": false,
+  "equipped_accessory": "leaf_crown",
+  "thought_bubble": "Dada! I found a shiny pebble!",
+  "needs": {"hunger": 82.0, "energy": 74.0, "hygiene": 91.0, "comfort": 88.0, "curiosity": 65.0},
+  "unread_notes_count": 1,
+  "last_parent_name": "Lily",
+  "updated_at": "2026-12-31T14:32:00Z"
+}
+```
+
+---
+
+## 7. Real-Time Sync WebSocket
+
+### `WS /api/v1/ws?token=<bearer_token>` (or `Authorization: Bearer <token>` header)
+Server broadcasts JSON frames to all connected parents in the household (NEVER sending private `parent_memories` over broadcast — only shared kid state, journal entries, and fridge-note notifications):
+- `{"type": "connected", "payload": {"parent_id": "...", "online_parent_ids": [...]}}`
+- `{"type": "kid_updated", "payload": {"kid_id": "...", "kid": KidSummary}}`
+- `{"type": "interaction", "payload": {"kid_id": "...", "journal_entry": JournalEntry, "kid": KidSummary}}`
+- `{"type": "fridge_note", "payload": {"kid_id": "...", "target_parent_id": "...", "note": FridgeNote}}`
+- `{"type": "parent_presence", "payload": {"online_parent_ids": [...]}}`
+- `{"type": "ping", "payload": {"ts": "..."}}`
+Client may send `{"type": "pong"}`.
