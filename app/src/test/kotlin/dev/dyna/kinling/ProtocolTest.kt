@@ -1,0 +1,302 @@
+package dev.dyna.kinling
+
+import dev.dyna.kinling.audio.*
+import dev.dyna.kinling.net.*
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import okhttp3.mockwebserver.*
+import org.json.JSONObject
+import org.junit.*
+import org.junit.Assert.*
+
+class ProtocolTest {
+    private val mock = MockWebServer()
+    private val nursery = Nursery(listOf(mochi), "Our Nursery")
+    private val profile = session.json().getJSONObject("parent")
+    private val summary = nursery.json().getJSONArray("kids").getJSONObject(0)
+    private val detail =
+        JSONObject(summary.toString()).apply {
+            put(
+                "personality",
+                JSONObject(
+                    """{"warmth":64,"curiosity":58,"playfulness":61,"bravery":47,"gentleness":72,"expressiveness":59}"""
+                ),
+            )
+            for (field in listOf("favorites", "co_parents", "recent_journal", "unread_notes")) put(
+                field,
+                org.json.JSONArray(),
+            )
+        }
+    private val reply =
+        JSONObject(
+            """{"text":"Hello!","emote":"wiggle","mood":"cozy","pose":"cuddle","doodle_tag":"egg"}"""
+        )
+    private val entry =
+        JSONObject(
+            """{"id":"j","kid_id":"k1","parent_id":"p1","parent_name":"Dyna","action_type":"feed","kid_reply":"Hi","mood":"happy","emote":"nom","tool_effects":[],"created_at":"now"}"""
+        )
+    private val memory =
+        """{"id":"m","category":"habit","fact":"pancakes","emotional_weight":3,"pinned":true,"source":"manual","created_at":"now","updated_at":"now"}"""
+    private val note =
+        """{"id":"n","kid_id":"k1","from_parent_name":"Lily","target_parent_id":"p1","message":"hi","is_read":false,"created_at":"now"}"""
+    private val ok = """{"ok":true}"""
+
+    private fun enqueue(body: Any, code: Int = 200) {
+        mock.enqueue(MockResponse().setResponseCode(code).setBody(body.toString()))
+    }
+
+    private fun sent(path: String, method: String = "GET", auth: Boolean = true): JSONObject {
+        val call = mock.takeRequest(3, TimeUnit.SECONDS)!!
+        assertEquals("/api/v1$path", call.path)
+        assertEquals(method, call.method)
+        assertEquals(if (auth) "Bearer test_only" else null, call.getHeader("Authorization"))
+        return if (call.body.size == 0L) JSONObject() else JSONObject(call.body.readUtf8())
+    }
+
+    @Before fun start() = mock.start()
+
+    @After fun stop() = mock.shutdown()
+
+    @Test
+    fun addressesAndCache() {
+        assertEquals("http://100.97.162.110:8420", normalizeUrl(" 100.97.162.110:8420/ "))
+        assertEquals("https://example.com/sub", normalizeUrl("https://example.com/sub/api/v1/"))
+        for (address in listOf("", "ftp://test", "http://user:pass@test", "abc?a=b", "a b")) {
+            assertThrows(ApiError::class.java) { normalizeUrl(address) }
+        }
+        assertEquals(nursery, Wire.nursery(nursery.json()))
+        assertEquals(session, Wire.session(session.json()))
+        val snapshot = mochi.snapshot("now")
+        assertEquals(snapshot, Wire.widget(snapshot.json()))
+        val grown = mochi.copy(nextStageXp = null, stage = Stage.big_kid)
+        assertEquals(grown, Wire.nursery(nursery.copy(kids = listOf(grown)).json()).kids.single())
+        assertFalse(nursery.json().toString().contains("my_bond"))
+    }
+
+    @Test
+    fun loginAndParents() = runBlocking {
+        val api = KinlingApiClient(mock.url("/").toString(), session.token)
+        enqueue(
+            """{"ok":true,"app":"kinling-server","version":"1","household_name":"Our Nursery","llm_configured":true,"parent_count":1,"kid_count":2}"""
+        )
+        assertEquals(2, api.health().kidCount)
+        sent("/health", auth = false)
+        enqueue("""{"detail":"Wrong household password","code":"invalid_password"}""", 401)
+        val error = runCatching { api.verify("bad") }.exceptionOrNull() as ApiError
+        assertEquals(401, error.status)
+        assertEquals("invalid_password", error.code)
+        assertEquals("Wrong household password", error.detail)
+        sent("/auth/verify", "POST", false)
+        enqueue("""{"ok":true,"household_name":"Our Nursery","parents":[$profile]}""")
+        assertEquals(parent, api.verify("test").parents.single())
+        assertEquals("test", sent("/auth/verify", "POST", false).getString("password"))
+        enqueue(session.json())
+        assertEquals(session, api.session("test", parent.id))
+        assertEquals(parent.id, sent("/auth/session", "POST", false).getString("parent_id"))
+        enqueue(session.json())
+        api.session("test", create = ParentFields("Dyna", "Dada", AvatarColor.sage, Badge.star))
+        assertEquals(
+            "star",
+            sent("/auth/session", "POST", false)
+                .getJSONObject("create_parent")
+                .getString("avatar_badge"),
+        )
+        enqueue("""{"parents":[$profile],"me":$profile}""")
+        assertEquals(parent, api.parents().me)
+        sent("/parents")
+        enqueue(profile)
+        api.updateParent(ParentFields(kidCallsMe = "Dada"))
+        assertEquals(1, sent("/parents/me", "PATCH").length())
+        enqueue(ok)
+        assertTrue(api.logout())
+        sent("/auth/logout", "POST")
+        Unit
+    }
+
+    @Test
+    fun missingOrUnusableErrorFieldsHaveReadableDefaults() = runBlocking {
+        val api = KinlingApiClient(mock.url("/").toString())
+        val bodies = listOf(
+            "{}",
+            """{"error":"unavailable"}""",
+            """{"code":null,"detail":null}""",
+            """{"code":" ","detail":" "}""",
+            """{"detail":[]}""",
+            """{"detail":[{"msg":null}]}""",
+            """{"detail":{"msg":"nested object"}}""",
+        )
+        for (body in bodies) {
+            enqueue(body, 503)
+            val error = runCatching { api.health() }.exceptionOrNull() as ApiError
+            assertEquals(body, "http_error", error.code)
+            assertEquals(body, "Server returned 503. Please try again.", error.detail)
+        }
+    }
+
+    @Test
+    fun validationErrorShowsOnlyTheMessage() = runBlocking {
+        val api = KinlingApiClient(mock.url("/").toString())
+        enqueue(
+            """{"detail":[{"type":"missing","loc":["body","password"],"msg":"Field required","input":{}}]}""",
+            422,
+        )
+        val error = runCatching { api.verify("test") }.exceptionOrNull() as ApiError
+        assertEquals(422, error.status)
+        assertEquals("http_error", error.code)
+        assertEquals("Field required", error.detail)
+    }
+
+    @Test
+    fun adoptionAndInteractions() = runBlocking {
+        val api = KinlingApiClient(mock.url("/").toString(), session.token)
+        enqueue(nursery.json())
+        assertEquals(nursery, api.kids())
+        sent("/kids")
+        enqueue("""{"kid":$detail,"arrival_reply":$reply}""", 201)
+        val result = api.adopt(Adopt("Mochi", Species.panda, Coat.classic, Spark.gentle, true))
+        assertEquals(mochi, result.kid.kid)
+        assertTrue(sent("/kids", "POST").getBoolean("start_as_egg"))
+        enqueue(detail)
+        assertEquals(mochi, api.kid("k1").kid)
+        sent("/kids/k1")
+        enqueue(detail)
+        api.updateKid("k1", KidPatch(accessory = Accessory.sleep_cap))
+        assertEquals("sleep_cap", sent("/kids/k1", "PATCH").getString("equipped_accessory"))
+        enqueue("""{"foods":[]}""")
+        assertTrue(api.catalog().has("foods"))
+        sent("/catalog")
+        val response =
+            """{"kid":$detail,"reply":$reply,"tool_effects":[],"stage_up":null,"journal_entry":$entry,"llm_used":false}"""
+        enqueue(response)
+        assertNull(
+            api.interact(
+                    "k1",
+                    Interaction(Action.minigame, result = GameResult(Game.star_catch, 8, "stars")),
+                )
+                .stageUp
+        )
+        assertEquals(
+            "star_catch",
+            sent("/kids/k1/interact", "POST").getJSONObject("minigame_result").getString("game"),
+        )
+        enqueue(
+            JSONObject(response)
+                .put(
+                    "stage_up",
+                    JSONObject(
+                        """{"previous_stage":"egg","new_stage":"baby","unlocked_accessories":["tiny_overalls"],"celebration_note":"Welcome"}"""
+                    ),
+                )
+        )
+        assertEquals(Stage.baby, api.hatch("k1").stageUp?.newStage)
+        sent("/kids/k1/hatch", "POST")
+        enqueue(ok)
+        assertTrue(api.archive("k1"))
+        sent("/kids/k1", "DELETE")
+        Unit
+    }
+
+    @Test
+    fun memoriesJournalAndNotes() = runBlocking {
+        val api = KinlingApiClient(mock.url("/").toString(), session.token)
+        enqueue("""{"my_memories":[$memory],"shared_milestones":[],"favorites":[]}""")
+        assertEquals("pancakes", api.memories("k1").myMemories.single().fact)
+        sent("/kids/k1/memories")
+        enqueue(memory)
+        api.addMemory("k1", MemoryFields(Category.habit, "pancakes", 3, true))
+        assertEquals(3, sent("/kids/k1/memories", "POST").getInt("emotional_weight"))
+        enqueue(memory)
+        api.updateMemory("k1", "m", MemoryFields(pinned = true))
+        assertTrue(sent("/kids/k1/memories/m", "PATCH").getBoolean("pinned"))
+        enqueue(ok)
+        api.deleteMemory("k1", "m")
+        sent("/kids/k1/memories/m", "DELETE")
+        enqueue("""{"notes":[$note]}""")
+        assertEquals("hi", api.notes("k1").single().message)
+        sent("/kids/k1/notes")
+        enqueue(ok)
+        api.readNote("k1", "n")
+        sent("/kids/k1/notes/n/read", "POST")
+        enqueue("""{"entries":[$entry],"has_more":false}""")
+        assertEquals("j", api.journal("k1", beforeId = "a+b").entries.single().id)
+        sent("/kids/k1/journal?limit=40&before_id=a%2Bb")
+        enqueue(mochi.snapshot("now").json())
+        assertEquals("Mochi", api.widget("k1").name)
+        sent("/widget?kid_id=k1")
+        Unit
+    }
+
+    @Test
+    fun forbiddenHandshakeStopsWithoutRetrying() = runBlocking {
+        enqueue("Forbidden", 403)
+        val client = KinlingSocketClient(mock.url("/").toString(), session.token)
+        withTimeout(4000) { client.run() }
+        assertEquals(Connection.Unauthorized, client.state.value)
+        assertEquals(1, mock.requestCount)
+        sent("/ws")
+        Unit
+    }
+
+    @Test
+    fun socketReconnectAndPong() = runBlocking {
+        val pong = CompletableDeferred<String>()
+        mock.enqueue(
+            MockResponse()
+                .withWebSocketUpgrade(
+                    object : WebSocketListener() {
+                        override fun onOpen(webSocket: WebSocket, response: Response) {
+                            webSocket.send(
+                                """{"type":"connected","payload":{"parent_id":"p1","online_parent_ids":["p1"]}}"""
+                            )
+                            webSocket.send("""{"type":"ping","payload":{"ts":"now"}}""")
+                        }
+
+                        override fun onMessage(webSocket: WebSocket, text: String) {
+                            pong.complete(text)
+                            webSocket.close(1000, "restart")
+                        }
+                    }
+                )
+        )
+        mock.enqueue(
+            MockResponse()
+                .withWebSocketUpgrade(
+                    object : WebSocketListener() {
+                        override fun onOpen(webSocket: WebSocket, response: Response) {
+                            webSocket.send(
+                                """{"type":"kid_updated","payload":{"kid_id":"k1","kid":$summary}}"""
+                            )
+                        }
+                    }
+                )
+        )
+        val client = KinlingSocketClient(mock.url("/").toString(), session.token)
+        val events = async(start = CoroutineStart.UNDISPATCHED) { client.events.take(3).toList() }
+        val job = launch { client.run() }
+        try {
+            withTimeout(8000) {
+                assertEquals("pong", JSONObject(pong.await()).getString("type"))
+                assertEquals(mochi, (events.await().last() as Event.Updated).kid)
+            }
+            repeat(2) { sent("/ws") }
+        } finally {
+            job.cancelAndJoin()
+        }
+        assertEquals(Connection.Paused, client.state.value)
+    }
+
+    @Test
+    fun synthHasNoClicksOrClipping() {
+        for (cue in Cue.entries) {
+            val pcm = CozySynth.render(cue)
+            assertEquals(0, pcm.first().toInt())
+            assertEquals(0, pcm.last().toInt())
+            assertTrue(pcm.max() in 500..16000)
+            assertTrue(pcm.min() in -16000..-500)
+        }
+    }
+}

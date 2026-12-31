@@ -1,0 +1,4 @@
+-keep class dev.dyna.kinling.net.** { *; }
+-keep enum dev.dyna.kinling.** { *; }
+-keep class dev.dyna.kinling.KinlingApp
+-keep class dev.dyna.kinling.MainActivity

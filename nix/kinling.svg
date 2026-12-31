@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <rect width="108" height="108" rx="29" fill="var(--grass)"/>
+  <path fill="var(--graphite)" d="M21 43a12 12 0 1 0 24 0a12 12 0 1 0-24 0M63 43a12 12 0 1 0 24 0a12 12 0 1 0-24 0"/>
+  <path fill="var(--icing)" d="M23 62C23 22 85 22 85 62C85 90 23 90 23 62"/>
+  <path fill="var(--graphite)" d="M31 59C37 44 54 50 45 63C39 72 27 68 31 59M77 59C71 44 54 50 63 63C69 72 81 68 77 59M50 62Q54 60 58 62Q54 69 50 62"/>
+  <path fill="var(--icing)" d="M39 56a2 2 0 1 0 4 0a2 2 0 1 0-4 0M65 56a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/>
+  <path fill="var(--lemon)" d="M53 38Q34 34 39 22Q51 22 53 38Q53 19 70 19Q72 34 53 38"/>
+</svg>

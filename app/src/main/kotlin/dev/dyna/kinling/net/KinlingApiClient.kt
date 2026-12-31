@@ -1,0 +1,225 @@
+package dev.dyna.kinling.net
+
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.*
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+
+class ApiError(val status: Int, val code: String, val detail: String, cause: Throwable? = null) :
+    IOException(detail, cause)
+
+fun normalizeUrl(input: String): String {
+    val trimmed = input.trim().trimEnd('/')
+    val address = if ("://" in trimmed) trimmed else "http://$trimmed"
+    val url = address.toHttpUrlOrNull()
+    if (
+        url == null ||
+            url.username.isNotEmpty() ||
+            url.password.isNotEmpty() ||
+            url.query != null ||
+            url.fragment != null ||
+            '\\' in trimmed ||
+            trimmed.any { it.isWhitespace() }
+    ) {
+        throw ApiError(0, "invalid_url", "Enter your server address, including its port if needed.")
+    }
+    return url.toString().trimEnd('/').removeSuffix("/api/v1")
+}
+
+internal val transport =
+    OkHttpClient.Builder()
+        .connectTimeout(6, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .writeTimeout(12, TimeUnit.SECONDS)
+        .callTimeout(75, TimeUnit.SECONDS)
+        .followRedirects(false)
+        .retryOnConnectionFailure(false)
+        .build()
+
+class KinlingApiClient(
+    server: String,
+    private val token: String? = null,
+    private val http: OkHttpClient = transport,
+) {
+    private val base = normalizeUrl(server) + "/api/v1"
+
+    private fun id(value: String): String {
+        require(value.isNotBlank() && value != "." && value != "..")
+        return HttpUrl.Builder()
+            .scheme("http")
+            .host("localhost")
+            .addPathSegment(value)
+            .build()
+            .encodedPath
+            .drop(1)
+    }
+
+    private suspend fun <T> request(
+        path: String,
+        read: (JSONObject) -> T,
+        method: String = "GET",
+        body: JSONObject? = null,
+        public: Boolean = false,
+        params: Map<String, String?> = emptyMap(),
+    ): T {
+        val url = (base + path).toHttpUrlOrNull()!!.newBuilder()
+        for ((key, value) in params) if (value != null) url.addQueryParameter(key, value)
+        val builder =
+            Request.Builder()
+                .url(url.build())
+                .method(method, body?.toString()?.toRequestBody("application/json".toMediaType()))
+        if (!public)
+            builder.header(
+                "Authorization",
+                "Bearer ${token ?: throw ApiError(401, "no_session", "Please sign in again.")}",
+            )
+        val call = http.newCall(builder.build())
+        if (public) call.timeout().timeout(12, TimeUnit.SECONDS)
+        return suspendCancellableCoroutine { continuation ->
+            continuation.invokeOnCancellation { call.cancel() }
+            call.enqueue(
+                object : Callback {
+                    override fun onFailure(call: Call, e: IOException) {
+                        continuation.resumeWithException(
+                            ApiError(
+                                0,
+                                "unreachable",
+                                "Couldn’t reach your household. Check the address and connection.",
+                                e,
+                            )
+                        )
+                    }
+
+                    override fun onResponse(call: Call, response: Response) {
+                        response.use {
+                            try {
+                                val text = it.body?.string().orEmpty()
+                                if (!it.isSuccessful) throw httpError(it.code, text)
+                                continuation.resume(read(JSONObject(text)))
+                            } catch (e: Exception) {
+                                continuation.resumeWithException(
+                                    e as? ApiError
+                                        ?: ApiError(
+                                            it.code,
+                                            "invalid_response",
+                                            "We couldn’t read that reply. Check your Kinling server version.",
+                                            e,
+                                        )
+                                )
+                            }
+                        }
+                    }
+                }
+            )
+        }
+    }
+
+    private fun httpError(status: Int, body: String): ApiError {
+        val error = runCatching { JSONObject(body) }.getOrNull()
+        val code =
+            if (error != null && !error.isNull("code")) error.optString("code") else null
+        val message =
+            when (val detail = error?.opt("detail")) {
+                is String -> detail
+                is JSONArray -> detail.optJSONObject(0)?.opt("msg") as? String
+                else -> null
+            }
+        return ApiError(
+            status,
+            code?.takeIf { it.isNotBlank() } ?: "http_error",
+            message?.takeIf { it.isNotBlank() } ?: "Server returned $status. Please try again.",
+        )
+    }
+
+    private fun ok(json: JSONObject) = json.getBoolean("ok")
+
+    suspend fun health() = request("/health", Wire::health, public = true)
+
+    suspend fun verify(password: String) =
+        request(
+            "/auth/verify",
+            Wire::verified,
+            "POST",
+            JSONObject().put("password", password),
+            true,
+        )
+
+    suspend fun session(
+        password: String,
+        parentId: String? = null,
+        create: ParentFields? = null,
+    ): Session {
+        require((parentId == null) != (create == null))
+        return request(
+            "/auth/session",
+            Wire::session,
+            "POST",
+            JSONObject()
+                .put("password", password)
+                .put("parent_id", parentId)
+                .put("create_parent", create?.json()),
+            true,
+        )
+    }
+
+    suspend fun logout() = request("/auth/logout", ::ok, "POST", JSONObject())
+
+    suspend fun parents() = request("/parents", Wire::parents)
+
+    suspend fun updateParent(fields: ParentFields) =
+        request("/parents/me", Wire::parent, "PATCH", fields.json())
+
+    suspend fun kids() = request("/kids", Wire::nursery)
+
+    suspend fun adopt(fields: Adopt) = request("/kids", Wire::adoption, "POST", fields.json())
+
+    suspend fun kid(kidId: String) = request("/kids/${id(kidId)}", Wire::detail)
+
+    suspend fun updateKid(kidId: String, fields: KidPatch) =
+        request("/kids/${id(kidId)}", Wire::detail, "PATCH", fields.json())
+
+    suspend fun hatch(kidId: String) =
+        request("/kids/${id(kidId)}/hatch", Wire::interaction, "POST", JSONObject())
+
+    suspend fun archive(kidId: String) = request("/kids/${id(kidId)}", ::ok, "DELETE")
+
+    // The server defines the catalog keys and option shapes dynamically.
+    suspend fun catalog() = request("/catalog", { it })
+
+    suspend fun interact(kidId: String, fields: Interaction) =
+        request("/kids/${id(kidId)}/interact", Wire::interaction, "POST", fields.json())
+
+    suspend fun memories(kidId: String) = request("/kids/${id(kidId)}/memories", Wire::memories)
+
+    suspend fun addMemory(kidId: String, fields: MemoryFields) =
+        request("/kids/${id(kidId)}/memories", Wire::memory, "POST", fields.json())
+
+    suspend fun updateMemory(kidId: String, memoryId: String, fields: MemoryFields) =
+        request("/kids/${id(kidId)}/memories/${id(memoryId)}", Wire::memory, "PATCH", fields.json())
+
+    suspend fun deleteMemory(kidId: String, memoryId: String) =
+        request("/kids/${id(kidId)}/memories/${id(memoryId)}", ::ok, "DELETE")
+
+    suspend fun notes(kidId: String) =
+        request("/kids/${id(kidId)}/notes", { it.list("notes", Wire::note) })
+
+    suspend fun readNote(kidId: String, noteId: String) =
+        request("/kids/${id(kidId)}/notes/${id(noteId)}/read", ::ok, "POST", JSONObject())
+
+    suspend fun journal(kidId: String, limit: Int = 40, beforeId: String? = null) =
+        request(
+            "/kids/${id(kidId)}/journal",
+            Wire::journal,
+            params = mapOf("limit" to limit.toString(), "before_id" to beforeId),
+        )
+
+    suspend fun widget(kidId: String? = null) =
+        request("/widget", Wire::widget, params = mapOf("kid_id" to kidId))
+}
