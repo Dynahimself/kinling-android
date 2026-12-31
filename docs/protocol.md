@@ -1,6 +1,6 @@
 # Kinling Protocol Specification (v1)
 
-Shared contract between `kinling-server` (FastAPI + SQLite + WebSocket + NanoGPT LLM brain) and `kinling-android` (Kotlin + Jetpack Compose + Waydroid + Home-Screen Widget).
+Shared contract between `kinling-server` (FastAPI + SQLite + WebSocket + OpenAI-compatible LLM brain) and `kinling-android` (Kotlin + Jetpack Compose + Waydroid + Home-Screen Widget).
 
 All timestamps are ISO-8601 UTC strings (e.g. `2026-12-31T14:30:00Z`).
 All error responses return JSON: `{"detail": "human-readable message", "code": "machine_code"}`.
@@ -45,7 +45,7 @@ Returns server status and basic household metadata (never exposes secrets or par
   "version": "1.0.0",
   "household_name": "Our Nursery",
   "llm_configured": true,
-  "model": "deepseek/deepseek-v4.1-flash-1214-uncensored",
+  "model": "gpt-4o-mini",
   "parent_count": 2,
   "kid_count": 1
 }
@@ -61,7 +61,7 @@ Response `200`:
   "parents": [
     {
       "id": "p_abc",
-      "display_name": "Dyna",
+      "display_name": "Alex",
       "kid_calls_me": "Dada",
       "avatar_color": "sage",
       "avatar_badge": "star",
@@ -83,7 +83,7 @@ Request (new parent):
 {
   "password": "...",
   "create_parent": {
-    "display_name": "Lily",
+    "display_name": "Sam",
     "kid_calls_me": "Mama",
     "avatar_color": "rose",
     "avatar_badge": "heart"
@@ -96,7 +96,7 @@ Response `200`:
   "token": "knl_...",
   "parent": {
     "id": "p_xyz",
-    "display_name": "Lily",
+    "display_name": "Sam",
     "kid_calls_me": "Mama",
     "avatar_color": "rose",
     "avatar_badge": "heart",
@@ -153,7 +153,7 @@ Returns `{"kids": [KidSummary...], "household_name": "..."}`.
   "widget_thought": "Dada! I made a cloud in the bath!",
   "unread_notes_count": 1,
   "last_interaction_at": "2026-12-31T14:25:00Z",
-  "last_parent_name": "Lily",
+  "last_parent_name": "Sam",
   "created_at": "2026-12-28T10:00:00Z"
 }
 ```
@@ -218,7 +218,7 @@ Returns `KidDetail` (extends `KidSummary`):
   "co_parents": [
     {
       "parent_id": "p_xyz",
-      "display_name": "Lily",
+      "display_name": "Sam",
       "kid_calls_me": "Mama",
       "avatar_color": "rose",
       "avatar_badge": "heart",
@@ -274,7 +274,7 @@ Response `200` (`InteractionResponse`):
   "tool_effects": [
     {"type": "parent_memory_added", "summary": "Remembered you make warm berry pancakes"},
     {"type": "favorite_learned", "summary": "Loves Honey Pancakes"},
-    {"type": "fridge_note_left", "summary": "Left a note for Lily"}
+    {"type": "fridge_note_left", "summary": "Left a note for Sam"}
   ],
   "stage_up": {
     "previous_stage": "baby",
@@ -286,7 +286,7 @@ Response `200` (`InteractionResponse`):
     "id": "j_99",
     "kid_id": "k_123",
     "parent_id": "p_abc",
-    "parent_name": "Dyna",
+    "parent_name": "Alex",
     "action_type": "feed",
     "option_id": "honey_pancakes",
     "parent_message": "Made you warm pancakes with berries!",
@@ -306,12 +306,14 @@ Response `200` (`InteractionResponse`):
 ## 5. Memories, Scrapbook & Fridge Notes
 
 ### `GET /api/v1/kids/{kid_id}/memories`
-Strictly isolates per-parent memory banks: `my_memories` contains ONLY memories for the authenticated parent (`parent_id == me.id`).
+Returns memories organized by parent (strictly attributed to the right parent so the kid never mixes parents up, while remaining open to the whole family — no secrecy wall!):
 ```json
 {
   "my_memories": [
     {
       "id": "m_1",
+      "parent_id": "p_abc",
+      "parent_name": "Alex",
       "category": "habit",
       "fact": "Dada always makes silly monster voices during bubble baths",
       "emotional_weight": 4,
@@ -321,18 +323,69 @@ Strictly isolates per-parent memory banks: `my_memories` contains ONLY memories 
       "updated_at": "2026-12-30T19:00:00Z"
     }
   ],
+  "family_memories": [...],
   "shared_milestones": [
     {
       "id": "s_1",
       "title": "First Pillow Fort",
       "detail": "Built a giant blanket cave with both parents during rain",
       "mood": "proud",
-      "involved_parents": ["Dyna", "Lily"],
+      "involved_parents": ["Alex", "Sam"],
       "created_at": "2026-12-30T21:15:00Z"
     }
   ],
   "favorites": [...],
-  "my_bond": {...}
+  "my_bond": {...},
+  "keepsakes": [
+    {
+      "id": "ks_1",
+      "kind": "drawing",
+      "title": "Bumpy Green Frog",
+      "detail": "Painted in the backyard with Dada after puddle stomping",
+      "made_with": ["Alex"],
+      "created_at": "2026-12-31T14:20:00Z"
+    }
+  ],
+  "promises": [
+    {
+      "id": "pr_1",
+      "kind": "promise",
+      "title": "Build a pillow fort tonight",
+      "detail": "Dada promised we would build a giant blanket cave after dinner",
+      "status": "open",
+      "visibility": "shared",
+      "with_parent_name": "Alex",
+      "note": "",
+      "created_at": "2026-12-31T14:25:00Z",
+      "updated_at": "2026-12-31T14:25:00Z"
+    }
+  ],
+  "co_parent_highlights": [
+    {
+      "parent_id": "p_xyz",
+      "display_name": "Sam",
+      "kid_calls_me": "Mama",
+      "recent_actions": ["Played Star Catch (score 11)", "Read a bedtime star story"],
+      "last_interaction_at": "2026-12-31T13:50:00Z"
+    }
+  ]
+}
+```
+(`family_memories`, `keepsakes`, `promises`, and `co_parent_highlights` are additive v1.1 fields; `family_memories` contains all per-parent memories across the household labeled with `parent_id` and `parent_name`, while `my_memories` remains the current parent's filtered list for backwards compatibility.)
+
+### `GET /api/v1/kids/{kid_id}/world` (v1.1)
+Returns the kid's scripted action ledger & shared family world summary for parents to inspect or ask about:
+```json
+{
+  "keepsakes": [...],
+  "promises": [...],
+  "co_parent_highlights": [...],
+  "action_stats": {
+    "total_interactions": 42,
+    "by_action": {"feed": 12, "play": 9, "bath": 5, "minigame": 4},
+    "best_minigames": {"block_tower": 9, "star_catch": 14, "peek_a_boo": 6},
+    "top_options": [{"option_id": "honey_pancakes", "label": "Honey Pancakes", "count": 5}]
+  }
 }
 ```
 
@@ -342,10 +395,10 @@ Parent adds a manual memory for themselves:
 Returns created `ParentMemory`.
 
 ### `PATCH /api/v1/kids/{kid_id}/memories/{memory_id}`
-Update `fact`, `category`, `emotional_weight`, or `pinned`. Returns `404` if memory does not belong to the authenticated parent!
+Update `fact`, `category`, `emotional_weight`, or `pinned`. Returns `404` if memory does not exist for this kid.
 
 ### `DELETE /api/v1/kids/{kid_id}/memories/{memory_id}`
-Deletes the memory. Returns `404` if not owned by authenticated parent!
+Deletes the memory. Returns `404` if memory does not exist for this kid.
 
 ### `GET /api/v1/kids/{kid_id}/notes`
 Returns `{"notes": [FridgeNote...]}` addressed to the current parent (newest first).
@@ -353,7 +406,7 @@ Returns `{"notes": [FridgeNote...]}` addressed to the current parent (newest fir
 {
   "id": "n_1",
   "kid_id": "k_123",
-  "from_parent_name": "Dyna",
+  "from_parent_name": "Alex",
   "target_parent_id": "p_xyz",
   "message": "Mama! Dada and I built a 7-block tower and I didn't even cry when it fell!",
   "doodle_motif": "blocks",
@@ -389,7 +442,7 @@ Ultra-lightweight payload (<1 KB) for Android `AppWidgetProvider` / `WorkManager
   "thought_bubble": "Dada! I found a shiny pebble!",
   "needs": {"hunger": 82.0, "energy": 74.0, "hygiene": 91.0, "comfort": 88.0, "curiosity": 65.0},
   "unread_notes_count": 1,
-  "last_parent_name": "Lily",
+  "last_parent_name": "Sam",
   "updated_at": "2026-12-31T14:32:00Z"
 }
 ```
@@ -399,7 +452,7 @@ Ultra-lightweight payload (<1 KB) for Android `AppWidgetProvider` / `WorkManager
 ## 7. Real-Time Sync WebSocket
 
 ### `WS /api/v1/ws?token=<bearer_token>` (or `Authorization: Bearer <token>` header)
-Server broadcasts JSON frames to all connected parents in the household (NEVER sending private `parent_memories` over broadcast — only shared kid state, journal entries, and fridge-note notifications):
+Server broadcasts JSON frames to all connected parents in the household:
 - `{"type": "connected", "payload": {"parent_id": "...", "online_parent_ids": [...]}}`
 - `{"type": "kid_updated", "payload": {"kid_id": "...", "kid": KidSummary}}`
 - `{"type": "interaction", "payload": {"kid_id": "...", "journal_entry": JournalEntry, "kid": KidSummary}}`

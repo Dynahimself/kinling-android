@@ -136,6 +136,13 @@ enum class Category {
     inside_joke,
 }
 
+/** For a question, kept means answered. Passed means it won't happen, and nobody is to blame. */
+enum class PromiseStatus {
+    open,
+    kept,
+    passed,
+}
+
 data class Health(
     val ok: Boolean,
     val app: String,
@@ -298,6 +305,9 @@ data class ParentMemory(
     val source: String,
     val createdAt: String,
     val updatedAt: String,
+    // Who it's about. A 1.0 server only sends our own and leaves these out.
+    val parentId: String = "",
+    val parentName: String = "",
 )
 
 data class Milestone(
@@ -309,11 +319,63 @@ data class Milestone(
     val createdAt: String,
 )
 
+// Kinds and statuses stay strings, so a newer server can add one without breaking the page.
+data class Keepsake(
+    val id: String,
+    val kind: String,
+    val title: String,
+    val detail: String,
+    val madeWith: List<String>,
+    val createdAt: String,
+)
+
+data class KidPromise(
+    val id: String,
+    val kind: String,
+    val title: String,
+    val detail: String,
+    val status: String,
+    val visibility: String,
+    val withParentName: String?,
+    val note: String,
+    val createdAt: String,
+    val updatedAt: String,
+)
+
+data class CoParentHighlight(
+    val parentId: String,
+    val displayName: String,
+    val kidCallsMe: String,
+    val recentActions: List<String>,
+    val lastInteractionAt: String?,
+)
+
+data class TopOption(val optionId: String, val label: String, val count: Int)
+
+data class ActionStats(
+    val totalInteractions: Int,
+    val byAction: Map<String, Int>,
+    val bestMinigames: Map<String, Int>,
+    val topOptions: List<TopOption>,
+)
+
+data class KidWorld(
+    val keepsakes: List<Keepsake>,
+    val promises: List<KidPromise>,
+    val coParentHighlights: List<CoParentHighlight>,
+    val actionStats: ActionStats,
+)
+
+/** Everything after [myBond] is new in 1.1 and stays empty with an older server. */
 data class Memories(
     val myMemories: List<ParentMemory>,
     val sharedMilestones: List<Milestone>,
     val favorites: List<Favorite>,
     val myBond: Bond?,
+    val familyMemories: List<ParentMemory> = emptyList(),
+    val keepsakes: List<Keepsake> = emptyList(),
+    val promises: List<KidPromise> = emptyList(),
+    val coParentHighlights: List<CoParentHighlight> = emptyList(),
 )
 
 data class FridgeNote(

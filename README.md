@@ -5,9 +5,9 @@ Raise a little animal with someone you love. Warm an egg together, make honey pa
 Native Android 8+ and Waydroid. Choose Storybook, Stickerbook or Cottage, then pick how much motion and sound you want.
 
 <p>
-  <img src="docs/screenshots/nursery_live_portrait.png" width="31%" alt="Mochi asking to save a pancake for Mama">
+  <img src="docs/screenshots/nursery_live_portrait.png" width="31%" alt="Mochi planning a star hunt over honey pancakes">
   <img src="docs/screenshots/minigame_portrait.png" width="31%" alt="Catch smiling stars in the garden">
-  <img src="docs/screenshots/scrapbook_notes_portrait.png" width="31%" alt="Magnetic fridge notes from Mochi">
+  <img src="docs/screenshots/scrapbook_notes_portrait.png" width="31%" alt="Fridge notes from Mochi about the day with Mama">
 </p>
 
 ![The nursery in a wide Waydroid window](docs/screenshots/nursery_live_landscape.png)
@@ -19,9 +19,25 @@ Native Android 8+ and Waydroid. Choose Storybook, Stickerbook or Cottage, then p
 3. Open Kinling and enter your server address. Use HTTPS for a public server. Check the household name, enter its password and pick your own parent profile or join as a new parent.
 4. Adopt a kid, or meet the one your co-parent brought home. Tap the crown to dress them up. Accessories unlock through growth and family milestones.
 
-**Your scrapbook** keeps memories and bond details separate by parent profile. The family journal shares visits, messages and replies. Fridge notes go to their named recipient. Anyone with the household password can choose a profile, so share it only with people you trust. Private memories stay out of the device’s offline cache.
+Anyone with the household password can pick a profile and read the scrapbook, so share it only with people you trust.
 
-**Your widget** follows the kid selected in the nursery. Long-press the home screen, open Widgets and drag Kinling into place. Resize it from a square to a wide card and tap to return to that kid. Four dots show tummy, rest, cleanliness and comfort. A heart means there’s mail. The app updates the widget on visits and live changes. Android schedules background checks roughly every 30 minutes while a widget is pinned and you’re online.
+## One open family
+
+A Kinling grows up with all of its parents. It knows who sang which song and never mixes you up, and nothing it remembers is hidden from the rest of the family. Everything lives in the **Scrapbook**:
+
+- **Memories** are labelled with the parent they’re about. Read everyone’s together or pick one parent, and pin, correct or remove any of them.
+- **Promises & plans** keeps track of the pillow fort you promised, trips you planned, wishes, and questions your kid is saving for somebody. Mark one kept or let it go. If you tap the wrong one, undo it.
+- **Keepsake box** holds the drawings, crafts, treasures, songs, stories and inside jokes your kid wants to keep, and who made them together.
+- **Play & highlights** shows what each co-parent has been up to, the best mini-game scores and your favorite rituals.
+- **Fridge notes** are little letters from your kid, each addressed to one parent. The **Journal** has every visit, with what was said and what changed.
+
+In the nursery, ask “What did you do with Sam?” or “Any promises waiting?” to hear it from the kid. Memories are read from your server each time and never enter the app’s offline cache.
+
+Promises, keepsakes, highlights and shared memories need kinling-server 1.1. The app still works with 1.0 and leaves those pages out.
+
+## Home screen widget
+
+The widget follows the kid selected in the nursery. Long-press the home screen, open Widgets and drag Kinling into place. Resize it from a square to a wide card and tap to return to that kid. Four dots show tummy, rest, cleanliness and comfort. A heart means there’s mail. The app updates the widget on visits and live changes. Android schedules background checks roughly every 30 minutes while a widget is pinned and you’re online.
 
 ![Square and wide widgets in all three themes](docs/screenshots/widget_preview_themes.png)
 
@@ -44,6 +60,14 @@ The Home Manager module is `inputs.kinling.homeManagerModules.default` and uses 
 
 ## Build and test
 
-The [protocol](docs/protocol.md) describes the v1 API. Android sources live under `app/src/main`. The bundled `assets/catalog.json` mirrors the server’s public catalog and supplies offline choices.
+You need JDK 21, Gradle 9.5 and an Android SDK with platform 36.1 or 37, build tools 36 and `ANDROID_HOME` set.
 
-On an Android SDK host with JDK 21 and Gradle 9.5, run `gradle testDebugUnitTest assembleDebug`. Robolectric saves its native renders to `app/build/screenshots/`. The maintainer’s `BUILD_HOST=desktop scripts/build.sh` runs the tests, builds debug and signed release APKs and verifies signatures and native libraries on the configured NixOS build host. The signing key stays on that host.
+```bash
+gradle testDebugUnitTest assembleDebug
+```
+
+The debug APK lands in `app/build/outputs/apk/debug/`. Robolectric runs the tests without a device and saves native renders of the screens to `app/build/screenshots/`.
+
+`gradle assembleRelease` builds the small, optimized APK. To sign it, write `storeFile` and `keyAlias` to `~/.config/kinling/keystore.properties` and pass the keystore password in `KINLING_SIGNING_SECRET`. Android only updates an installed app when the signature matches, so your own build can’t replace one from Releases.
+
+The [protocol](docs/protocol.md) describes the API. Android sources live under `app/src/main`. The bundled `assets/catalog.json` mirrors the server’s public catalog and supplies offline choices.

@@ -6,7 +6,7 @@ import dev.dyna.kinling.data.*
 import dev.dyna.kinling.net.*
 import kotlinx.coroutines.*
 
-/** Owned by a single signed-in composition. Detail, replies and private effects never enter preferences. */
+/** Owned by a single signed-in composition. Detail, replies and what they changed never enter preferences. */
 internal class Family(
     val store: KinlingStore,
     val session: Session,
@@ -36,6 +36,11 @@ internal class Family(
     var pending by mutableStateOf<ActivityOption?>(null)
     var pendingRoom by mutableStateOf<Room?>(null)
     var thinking by mutableStateOf(false)
+
+    /** Us first, then our co-parents, the latest visitor before the others. */
+    val family get() = listOf(me) + detail?.coParents.orEmpty()
+        .sortedByDescending { it.lastInteractionAt.orEmpty() }
+        .map { Parent(it.parentId, it.displayName, it.kidCallsMe, it.color, it.badge, it.lastInteractionAt) }
     var panel by mutableStateOf<Panel?>(null)
     var game by mutableStateOf<Game?>(null)
     private var snapshot: Job? = null
@@ -82,6 +87,8 @@ internal class Family(
             e.status == 401 -> store.signOut()
             e.code == "kid_not_found" -> refresh()
             e.code in listOf("already_hatched", "still_an_egg", "accessory_locked") -> loadDetail()
+            // Our co-parent already settled or removed it. Open pages catch up.
+            e.code in listOf("memory_not_found", "promise_not_found") -> revision++
         }
         error = e.detail
     }
@@ -163,7 +170,7 @@ internal class Family(
             is Event.Interaction -> {
                 store.update(event.kid)
                 if (event.kidId == selected?.id) {
-                    // Own WS echoes omit private effects. Preserve the richer HTTP result.
+                    // Keep our own HTTP reply over its echo, which a 1.0 server sends with fewer effects.
                     if (speech?.entryId != event.journalEntry.id) speech = event.journalEntry.speech()
                     loadDetail()
                 }

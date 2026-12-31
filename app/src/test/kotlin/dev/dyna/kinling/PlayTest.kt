@@ -152,7 +152,7 @@ class PlayTest {
         store.update(mochi.copy(id="k2"))
         val scope=CoroutineScope(Dispatchers.Main)
         val home=Family(store,session,scope,Catalog.bundled(app)) {}
-        val note=FridgeNote("n","k1","Dyna","p2","only for p2",null,false,"now")
+        val note=FridgeNote("n","k1","Alex","p2","only for p2",null,false,"now")
         home.event(Event.Note("k1","p2",note))
         assertEquals(0,store.widget!!.unreadNotesCount)
         assertEquals(0,home.revision)

@@ -16,6 +16,14 @@ private fun JSONObject.gear() = strings("unlocked_accessories").map(Accessory::v
 internal fun <T> JSONObject.list(key: String, read: (JSONObject) -> T) =
     getJSONArray(key).run { List(length()) { read(getJSONObject(it)) } }
 
+/** For lists a 1.0 server doesn't send. */
+private fun <T> JSONObject.extra(key: String, read: (JSONObject) -> T) =
+    if (isNull(key)) emptyList() else list(key, read)
+
+private fun JSONObject.counts(key: String): Map<String, Int> =
+    if (isNull(key)) emptyMap()
+    else getJSONObject(key).run { keys().asSequence().associateWith { getInt(it) } }
+
 object Wire {
     fun health(json: JSONObject) =
         with(json) {
@@ -231,6 +239,8 @@ object Wire {
                 getString("source"),
                 getString("created_at"),
                 getString("updated_at"),
+                optional("parent_id").orEmpty(),
+                optional("parent_name").orEmpty(),
             )
         }
 
@@ -253,6 +263,70 @@ object Wire {
                 list("shared_milestones", ::milestone),
                 list("favorites", ::favorite),
                 bond(),
+                extra("family_memories", ::memory),
+                extra("keepsakes", ::keepsake),
+                extra("promises", ::promise),
+                extra("co_parent_highlights", ::highlight),
+            )
+        }
+
+    private fun keepsake(json: JSONObject) =
+        with(json) {
+            Keepsake(
+                getString("id"),
+                getString("kind"),
+                getString("title"),
+                optional("detail").orEmpty(),
+                strings("made_with"),
+                getString("created_at"),
+            )
+        }
+
+    fun promise(json: JSONObject) =
+        with(json) {
+            KidPromise(
+                getString("id"),
+                getString("kind"),
+                getString("title"),
+                optional("detail").orEmpty(),
+                getString("status"),
+                optional("visibility") ?: "shared",
+                optional("with_parent_name"),
+                optional("note").orEmpty(),
+                getString("created_at"),
+                getString("updated_at"),
+            )
+        }
+
+    private fun highlight(json: JSONObject) =
+        with(json) {
+            CoParentHighlight(
+                getString("parent_id"),
+                getString("display_name"),
+                getString("kid_calls_me"),
+                strings("recent_actions"),
+                optional("last_interaction_at"),
+            )
+        }
+
+    fun world(json: JSONObject) =
+        with(json) {
+            val stats =
+                getJSONObject("action_stats").run {
+                    ActionStats(
+                        getInt("total_interactions"),
+                        counts("by_action"),
+                        counts("best_minigames"),
+                        extra("top_options") {
+                            TopOption(it.getString("option_id"), it.getString("label"), it.getInt("count"))
+                        },
+                    )
+                }
+            KidWorld(
+                extra("keepsakes", ::keepsake),
+                extra("promises", ::promise),
+                extra("co_parent_highlights", ::highlight),
+                stats,
             )
         }
 

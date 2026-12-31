@@ -216,6 +216,29 @@ class KinlingApiClient(
     suspend fun deleteMemory(kidId: String, memoryId: String) =
         request("/kids/${id(kidId)}/memories/${id(memoryId)}", ::ok, "DELETE")
 
+    /** New in 1.1. An older server answers 404. */
+    suspend fun world(kidId: String) = request("/kids/${id(kidId)}/world", Wire::world)
+
+    /** Whatever is left out stays as it is. */
+    suspend fun updatePromise(
+        kidId: String,
+        promiseId: String,
+        status: PromiseStatus? = null,
+        note: String? = null,
+    ) =
+        request(
+            "/kids/${id(kidId)}/promises/${id(promiseId)}",
+            Wire::promise,
+            "PATCH",
+            JSONObject().put("status", status?.name).put("note", note),
+        )
+
+    suspend fun deletePromise(kidId: String, promiseId: String) =
+        request("/kids/${id(kidId)}/promises/${id(promiseId)}", ::ok, "DELETE")
+
+    suspend fun deleteKeepsake(kidId: String, keepsakeId: String) =
+        request("/kids/${id(kidId)}/keepsakes/${id(keepsakeId)}", ::ok, "DELETE")
+
     suspend fun notes(kidId: String) =
         request("/kids/${id(kidId)}/notes", { it.list("notes", Wire::note) })
 

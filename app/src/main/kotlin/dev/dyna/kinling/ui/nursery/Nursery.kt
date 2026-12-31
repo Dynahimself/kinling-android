@@ -56,7 +56,8 @@ internal fun NurseryScreen(home: Family,kid: KidSummary,wide: Boolean,time: Dayl
             Column(Modifier.widthIn(max=570.dp).fillMaxSize().align(Alignment.TopCenter)) {
                 Column(Modifier.weight(1f).verticalScroll(scroll).padding(vertical=7.dp),verticalArrangement=spacing) {
                     Header(home,kid)
-                    StageView(home,kid,(height*.295f).coerceIn(155.dp,325.dp),time,covered)
+                    // Whatever a tall phone has left once every button fits. Shorter ones scroll anyway.
+                    StageView(home,kid,(if(pinDock) height*.295f else maxOf(height*.25f,height-571.dp)).coerceIn(155.dp,325.dp),time,covered)
                     CareBody(home,kid,covered,pinDock)
                 }
                 if(pinDock) Box(Modifier.padding(vertical=5.dp)) { Dock(home) }
@@ -221,7 +222,7 @@ private fun Dock(home: Family) {
             for ((i,panel) in listOf(Panel.Food,Panel.Bath,Panel.Bedtime,Panel.Play).withIndex()) {
                 val name = if (panel == Panel.Food) "Feed" else panel.name
                 val shape = RoundedCornerShape(19.dp)
-                Column(Modifier.weight(if (panel==Panel.Bedtime) 1.15f else 1f).heightIn(min=70.dp)
+                Column(Modifier.weight(if (panel==Panel.Bedtime) 1.15f else 1f).heightIn(min=66.dp)
                     .clip(shape).background(listOf(p.butter,p.sky,p.lavender,p.rose)[i]).border(p.borderWidth,p.edge,shape)
                     .semantics { contentDescription="Open $name activities" }
                     .clickable(enabled=!home.busy,role=Role.Button) {
@@ -311,18 +312,21 @@ private fun Talk(home: Family,kid: KidSummary) {
             })
         Pill(if(teach) "Teach" else "Send",message.isNotBlank(),enabled=message.isNotBlank() && !home.busy,ground=p.sage) { send() }
     }
-    val other=home.detail?.coParents?.firstOrNull()?.displayName
-    val prompts=listOfNotNull("How was your day?","Tell me a story",
-        if(kid.stage==Stage.egg) null else "Teach a word",other?.let { "What did you do with $it?" })
-    for(pair in prompts.chunked(2)) Row(Modifier.fillMaxWidth(),
-        horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+    val other=home.family.getOrNull(1)?.displayName
+    val egg=kid.stage==Stage.egg
+    // Each line pairs a longer prompt with a shorter one, so both fit a 320dp phone.
+    val prompts=listOfNotNull(if(other!=null) "What did you do with $other?" else "What made you smile?","Tell me a story",
+        "Any promises waiting?".takeUnless { egg },"How was your day?",
+        "Show me what you made!".takeUnless { egg },"Teach a word".takeUnless { egg })
+    for(pair in prompts.chunked(2)) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+        horizontalArrangement=Arrangement.spacedBy(6.dp)) {
         for(text in pair) {
             val word=text=="Teach a word"
-            val weight=if(text.startsWith("What did")) 1.55f else 1f
             val active=word && teach
-            Box(Modifier.weight(weight).heightIn(min=41.dp).clip(RoundedCornerShape(21.dp))
+            Box(Modifier.weight(text.length+7f).fillMaxHeight().heightIn(min=38.dp).clip(RoundedCornerShape(21.dp))
                 .background(if(active) p.sage else p.card)
                 .border(p.borderWidth,if(active) p.primary else p.edge,RoundedCornerShape(21.dp))
+                .semantics { if(word) selected=teach }
                 .clickable(enabled=!home.busy,role=Role.Button) {
                     if(word) teach=!teach else home.care(Interaction(Action.chat,message=text))
                 }.padding(horizontal=6.dp,vertical=5.dp),contentAlignment=Alignment.Center) {

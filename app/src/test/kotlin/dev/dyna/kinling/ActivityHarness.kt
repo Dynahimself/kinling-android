@@ -95,6 +95,8 @@ abstract class ActivityHarness {
         config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true ||
             config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true
 
+    protected fun count(label: String) = nodes().count { it.shows(label) }
+
     /** Wait for the state that should have replaced [label] before calling this. */
     protected fun absent(label: String) =
         assertTrue("Still showing $label", nodes().none { it.shows(label) })

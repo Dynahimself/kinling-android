@@ -39,7 +39,7 @@ class FamilyInteractionTest : ActivityHarness() {
         for(key in listOf("favorites","unread_notes","co_parents","recent_journal")) put(key,org.json.JSONArray())
     }
     private fun entry(id:String,reply:String) =
-        """{"id":"$id","kid_id":"k1","parent_id":"p1","parent_name":"Dyna","action_type":"feed","option_id":"honey_pancakes","kid_reply":"$reply","mood":"happy","emote":"nom","tool_effects":[],"created_at":"$date"}"""
+        """{"id":"$id","kid_id":"k1","parent_id":"p1","parent_name":"Alex","action_type":"feed","option_id":"honey_pancakes","kid_reply":"$reply","mood":"happy","emote":"nom","tool_effects":[],"created_at":"$date"}"""
     private fun interact(body:JSONObject,hatch:Boolean):String {
         actions+=body
         val action=if(hatch) "hatch" else body.getString("action_type")
@@ -91,7 +91,7 @@ class FamilyInteractionTest : ActivityHarness() {
                         memory=null
                         """{"ok":true}"""
                     } else memory!!.apply { for(key in body.keys()) put(key,body.get(key)) }
-                    "/kids/k1/notes" -> """{"notes":[{"id":"n","kid_id":"k1","from_parent_name":"Lily","target_parent_id":"p1","message":"Look at the moon!","is_read":$noteRead,"created_at":"$date"}]}"""
+                    "/kids/k1/notes" -> """{"notes":[{"id":"n","kid_id":"k1","from_parent_name":"Sam","target_parent_id":"p1","message":"Look at the moon!","is_read":$noteRead,"created_at":"$date"}]}"""
                     "/kids/k1/notes/n/read" -> {
                         noteRead=true
                         kid=kid.copy(unreadNotesCount=0)
@@ -397,13 +397,13 @@ class FamilyInteractionTest : ActivityHarness() {
         assertEquals(Accessory.leaf_crown,app.store.widget!!.equippedAccessory)
         click("Settings")
         click("Edit profile")
-        type("Your name","Papa")
+        type("Your name","Robin")
         type("What should I call you?","Pops")
         click("Rose")
         click("Moon")
         click("Save profile")
         item("Called “Pops”")
-        assertEquals("Papa",app.store.session!!.parent.displayName)
+        assertEquals("Robin",app.store.session!!.parent.displayName)
         assertEquals(Badge.moon,app.store.session!!.parent.badge)
         click("Archive")
         click("Review removal")

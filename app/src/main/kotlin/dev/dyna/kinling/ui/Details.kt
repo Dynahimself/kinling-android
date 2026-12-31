@@ -24,6 +24,10 @@ internal fun String.words() = replace('_',' ').replaceFirstChar { it.titlecase()
 internal fun timestamp(value: String) = runCatching {
     Instant.parse(value).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("MMM d · h:mm a"))
 }.getOrDefault(value)
+/** Never breaks between the month and the day. */
+internal fun day(value: String) = runCatching {
+    Instant.parse(value).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("MMM\u00a0d"))
+}.getOrNull()
 internal fun ago(value: String?, now: Instant = Instant.now()): String {
     val minutes = runCatching { Duration.between(Instant.parse(value), now).toMinutes() }.getOrNull() ?: return ""
     return when {
@@ -70,7 +74,7 @@ internal fun Doodle(tag: String?, modifier: Modifier = Modifier.size(30.dp)) {
                         heart(10f,10f,.45f,P.berry)
                         dash(-10f,6f,-10f,13f,P.lake,4f)
                     }
-                    "clothes","crown" -> {
+                    "clothes","crown","accessory_unlocked" -> {
                         shape("M-16,14 L-21,-11 L-8,-3 L0,-18 L9,-3 L21,-11 L16,14Z",butter,rim,3f)
                         dash(-14f,9f,14f,9f,P.marigold,4f)
                         heart(0f,0f,.49f,P.coral)
@@ -146,12 +150,12 @@ internal fun Doodle(tag: String?, modifier: Modifier = Modifier.size(30.dp)) {
                         leaf(-10f,17f,1.1f,35f,P.grass,rim)
                         daisy(-11f,-9f,.56f)
                     }
-                    "note","fridge_note_left","book","letters" -> {
+                    "note","fridge_note_left" -> {
                         box(-18f,-15f,36f,31f,4f,card,rim,2.5f)
                         stroke("M-16,-11 L0,3 L16,-11",rim,2.4f)
                         heart(0f,5f,.7f,P.coral)
                     }
-                    "heart","hug","blush","cozy","comfort","parent_memory_added","bond_updated","plushie" -> heart(0f,1f,1.53f,P.coral,-5f,rim)
+                    "heart","hug","blush","cozy","comfort","parent_memory_added","parent_memory_updated","bond_updated","plushie" -> heart(0f,1f,1.53f,P.coral,-5f,rim)
                     "towel","quilt","fort" -> {
                         box(-19f,-13f,38f,29f,6f,rose,rim,2.6f)
                         for (i in 0..2) dash(-12f+i*12,-8f,-12f+i*12,10f,card,2.4f)
@@ -164,11 +168,11 @@ internal fun Doodle(tag: String?, modifier: Modifier = Modifier.size(30.dp)) {
                         bubble(15f,3f,.47f)
                     }
                     "star","sparkle","favorite_learned","milestone_added" -> star(0f,0f,1.22f,P.lemon,8f,rim)
-                    "cloud","think","hands","curtain" -> {
+                    "cloud","think","parent_memory_forgotten","widget_thought_set" -> {
                         shape("M-15,10 Q-26,2 -15,-6 Q-9,-20 5,-9 Q18,-11 17,0 Q26,13 -15,10Z",card,rim,2.5f)
                         heart(0f,2f,.52f,P.pink)
                     }
-                    else -> {
+                    else -> if(!keepsake(tag)) {
                         oval(0f,0f,18f,18f,butter,rim,2.5f)
                         both {
                             oval(7f,-3f,2f,3f,ink)
@@ -197,9 +201,11 @@ internal fun Effects(effects: List<ToolEffect>) {
     if (effects.isNotEmpty()) FlowRow(horizontalArrangement=Arrangement.spacedBy(5.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
         for (effect in effects) {
             val color = when(effect.type) {
-                "favorite_learned" -> p.butter
-                "fridge_note_left" -> p.sky
-                "personality_shifted" -> p.sage
+                "favorite_learned","milestone_added","kid_word_coined" -> p.butter
+                "fridge_note_left","question_queued" -> p.sky
+                "personality_shifted","promise_updated" -> p.sage
+                "keepsake_saved" -> p.peach
+                "promise_made" -> p.lavender
                 else -> p.rose
             }
             Tag(effect.summary, color, effect.type)

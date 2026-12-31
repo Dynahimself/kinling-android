@@ -271,6 +271,123 @@ fun BadgeArt(badge: Badge, modifier: Modifier = Modifier, tint: Color? = null) {
     }
 }
 
+/** Things a kid makes, says and looks forward to. False if [tag] isn't one of them. */
+internal fun Sketch.keepsake(tag: String?): Boolean {
+    when (tag) {
+        "keepsake_saved", "keepsake" -> {
+            star(-7f, -12f, .62f, P.lemon, -14f, rim)
+            heart(9f, -11f, .66f, P.coral, 12f, rim)
+            box(-18f, -3f, 36f, 22f, 4f, P.toast, rim, 2.5f)
+            box(-21f, -8f, 42f, 9f, 3f, rose, rim, 2.5f)
+            box(-4f, -7f, 8f, 25f, 1f, P.berry)
+            heart(0f, 8f, .5f, card)
+        }
+        "drawing", "crayon", "paint" -> {
+            box(-21f, -17f, 32f, 35f, 3f, card, rim, 2.5f)
+            oval(-12f, -9f, 4f, 4f, P.marigold)
+            stroke("M-17,11 Q-5,5 7,11", P.grass, 4f)
+            both { oval(6f, -4f, 3.6f, 3.6f, P.moss) }
+            oval(0f, 2f, 9f, 6.5f, P.moss)
+            stroke("M-4,2 Q0,6 4,2", card, 1.8f)
+            at(16f, 3f, angle = 22f) {
+                shape("M-4,-11 L0,-20 L4,-11Z", P.coral, rim, 2f)
+                box(-4.5f, -11f, 9f, 28f, 2f, P.coral, rim, 2.3f)
+                dash(-3f, -4f, 3f, -4f, card, 2f)
+            }
+        }
+        "craft", "crane" -> {
+            shape("M-24,-9 L-3,4 L-5,13Z", sky, rim, 2.2f)
+            shape("M23,-7 L15,-15 L3,5 L8,13Z", sky, rim, 2.2f)
+            shape("M-10,-21 L10,8 L-6,12Z", rose, rim, 2.4f)
+            shape("M4,-21 L11,9 L-5,11Z", P.pink, rim, 2.4f)
+            shape("M-9,7 H12 L1,20Z", butter, rim, 2.4f)
+        }
+        "treasure" -> {
+            shape("M-20,-4 L-11,-15 H11 L20,-4 L0,19Z", P.dew, rim, 2.6f)
+            shape("M-8,-4 L0,-15 L8,-4 L0,18Z", sky)
+            stroke("M-19,-4 H19 M-8,-4 L0,18 L8,-4 L0,-14Z", rim, 1.6f)
+            shine(16f, -15f, .58f, P.marigold)
+            shine(-18f, 11f, .42f, P.marigold)
+        }
+        "story", "book" -> {
+            shape("M0,-11 Q-11,-18 -22,-13 V12 Q-10,8 0,15Z", card, rim, 2.5f)
+            shape("M0,-11 Q11,-18 22,-13 V12 Q10,8 0,15Z", butter, rim, 2.5f)
+            stroke("M-17,-6 Q-11,-8 -5,-4 M-17,1 Q-11,-1 -5,3", P.caramel, 2.2f)
+            star(11f, -1f, .5f, P.marigold, 8f)
+        }
+        "hands", "curtain" -> {
+            both { oval(13f, -13f, 5.5f, 5.5f, P.toast, rim, 2.4f) }
+            oval(0f, 1f, 18f, 17f, P.milk, rim, 2.6f)
+            oval(7f, -3f, 3f, 4.4f, rim)
+            oval(8f, -4.6f, 1.1f, 1.4f, card)
+            oval(13f, 4f, 3f, 2f, P.pink)
+            stroke("M-3,7 Q1,12 5,7", rim, 2.2f)
+            at(-9f, 0f, angle = 14f) {
+                box(-8f, -9f, 16f, 25f, 8f, P.toast, rim, 2.4f)
+                stroke("M-3,-7 V-3 M3,-7 V-3", rim, 1.8f)
+            }
+            at(16f, 15f, angle = -24f) {
+                box(-7f, -7f, 14f, 15f, 7f, P.toast, rim, 2.4f)
+                stroke("M-2,-5 V-2 M3,-5 V-2", rim, 1.6f)
+            }
+        }
+        "song" -> {
+            shape("M-9,-13 L15,-19 V-11 L-9,-5Z", P.dusk, rim, 2.2f)
+            stroke("M-9,-10 V12 M15,-16 V6", rim, 3.2f)
+            oval(-14f, 13f, 6.5f, 5.4f, P.berry, rim, 2.3f)
+            oval(10f, 7f, 6.5f, 5.4f, P.berry, rim, 2.3f)
+            shine(-19f, -10f, .44f, P.marigold)
+        }
+        "inside_joke" -> {
+            oval(0f, 1f, 19f, 18f, P.lemon, rim, 2.6f)
+            stroke("M-13,-3 L-8,-7 L-4,-2 M13,-3 L8,-7 L4,-2", rim, 2.5f)
+            shape("M-9,3 H9 Q7,14 0,14 Q-7,14 -9,3Z", P.berry, rim, 2.2f)
+            oval(0f, 11f, 4f, 2f, P.pink)
+            both { oval(18f, 3f, 3f, 4.4f, P.dew, rim, 1.6f) }
+        }
+        "promise", "promise_made" -> {
+            shape("M-2,1 L-14,14 L-13,21 L-7,18 L1,5Z", P.pink, rim, 2.2f)
+            shape("M2,1 L14,14 L13,21 L7,18 L-1,5Z", P.pink, rim, 2.2f)
+            both { shape("M1,-3 C7,-20 25,-18 22,-4 C20,8 7,6 1,-1Z", P.coral, rim, 2.5f) }
+            box(-6f, -8f, 12f, 12f, 5f, P.lemon, rim, 2.4f)
+        }
+        "kept", "promise_updated" -> {
+            both { shape("M3,6 L15,18 L9,18 L7,23 L-1,10Z", sky, rim, 2.2f) }
+            oval(0f, -4f, 17f, 17f, P.lemon, rim, 2.6f)
+            oval(0f, -4f, 12f, 12f, card)
+            stroke("M-6,-4 L-1,1 L7,-9", P.moss, 4.6f)
+        }
+        "plan" -> {
+            box(-19f, -14f, 38f, 33f, 5f, card, rim, 2.5f)
+            box(-18f, -13f, 36f, 10f, 4f, P.coral)
+            dash(-18f, -3f, 18f, -3f, rim, 2f)
+            both { dash(9f, -19f, 9f, -10f, rim, 3.4f) }
+            heart(1f, 9f, .58f, P.berry)
+            both { oval(12f, 3f, 1.8f, 1.8f, P.caramel) }
+        }
+        "wish" -> {
+            stroke("M-3,1 L-20,14", P.dusk, 4.4f)
+            stroke("M3,8 L-9,20", P.lake, 4.4f)
+            stroke("M-7,-6 L-21,2", P.pink, 4.4f)
+            star(8f, -6f, .94f, P.lemon, 14f, rim)
+        }
+        "question", "question_queued" -> {
+            shape("M-12,-20 H12 Q21,-20 21,-11 V4 Q21,12 12,12 H0 L-11,21 L-10,12 H-12 Q-21,12 -21,4 V-11 Q-21,-20 -12,-20Z", sky, rim, 2.6f)
+            stroke("M-6,-9 C-6,-17 8,-16 6,-8 C5,-4 0,-5 0,0", rim, 3.8f)
+            oval(0f, 6.5f, 2.4f, 2.4f, rim)
+        }
+        "kid_word_coined", "word", "letters" -> {
+            at(-2f, 1f, angle = -5f) {
+                box(-17f, -16f, 33f, 34f, 7f, butter, rim, 2.6f)
+                stroke("M-9,11 L-1,-9 L7,11 M-6,4 H4", P.berry, 4.2f)
+            }
+            star(16f, -14f, .55f, P.coral, 14f, rim)
+        }
+        else -> return false
+    }
+    return true
+}
+
 @Composable
 fun Feedback(error: String?) {
     if (error != null)

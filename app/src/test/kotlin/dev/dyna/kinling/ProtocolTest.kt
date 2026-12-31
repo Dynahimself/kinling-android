@@ -2,6 +2,7 @@ package dev.dyna.kinling
 
 import dev.dyna.kinling.audio.*
 import dev.dyna.kinling.net.*
+import dev.dyna.kinling.ui.scrapbook.labelled
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -37,12 +38,12 @@ class ProtocolTest {
         )
     private val entry =
         JSONObject(
-            """{"id":"j","kid_id":"k1","parent_id":"p1","parent_name":"Dyna","action_type":"feed","kid_reply":"Hi","mood":"happy","emote":"nom","tool_effects":[],"created_at":"now"}"""
+            """{"id":"j","kid_id":"k1","parent_id":"p1","parent_name":"Alex","action_type":"feed","kid_reply":"Hi","mood":"happy","emote":"nom","tool_effects":[],"created_at":"now"}"""
         )
     private val memory =
         """{"id":"m","category":"habit","fact":"pancakes","emotional_weight":3,"pinned":true,"source":"manual","created_at":"now","updated_at":"now"}"""
     private val note =
-        """{"id":"n","kid_id":"k1","from_parent_name":"Lily","target_parent_id":"p1","message":"hi","is_read":false,"created_at":"now"}"""
+        """{"id":"n","kid_id":"k1","from_parent_name":"Sam","target_parent_id":"p1","message":"hi","is_read":false,"created_at":"now"}"""
     private val ok = """{"ok":true}"""
 
     private fun enqueue(body: Any, code: Int = 200) {
@@ -98,7 +99,7 @@ class ProtocolTest {
         assertEquals(session, api.session("test", parent.id))
         assertEquals(parent.id, sent("/auth/session", "POST", false).getString("parent_id"))
         enqueue(session.json())
-        api.session("test", create = ParentFields("Dyna", "Dada", AvatarColor.sage, Badge.star))
+        api.session("test", create = ParentFields("Alex", "Papa", AvatarColor.sage, Badge.star))
         assertEquals(
             "star",
             sent("/auth/session", "POST", false)
@@ -109,7 +110,7 @@ class ProtocolTest {
         assertEquals(parent, api.parents().me)
         sent("/parents")
         enqueue(profile)
-        api.updateParent(ParentFields(kidCallsMe = "Dada"))
+        api.updateParent(ParentFields(kidCallsMe = "Papa"))
         assertEquals(1, sent("/parents/me", "PATCH").length())
         enqueue(ok)
         assertTrue(api.logout())
@@ -227,6 +228,106 @@ class ProtocolTest {
         enqueue(mochi.snapshot("now").json())
         assertEquals("Mochi", api.widget("k1").name)
         sent("/widget?kid_id=k1")
+        Unit
+    }
+
+    private val keepsake =
+        """{"id":"ks","kind":"drawing","title":"Bumpy Green Frog","detail":"One tooth","made_with":["Alex","Sam"],"created_at":"then"}"""
+    private val promise =
+        """{"id":"pr","kind":"question","title":"For Sam","detail":"Do fireflies nap?","status":"open","visibility":"shared","with_parent_name":null,"note":"","created_at":"then","updated_at":"now"}"""
+    private val highlight =
+        """{"parent_id":"p2","display_name":"Sam","kid_calls_me":"Mama","recent_actions":["Played Star Catch (score 11)"],"last_interaction_at":null}"""
+
+    @Test
+    fun openFamilyMemories() = runBlocking {
+        val api = KinlingApiClient(mock.url("/").toString(), session.token)
+        val mine = JSONObject(memory).put("parent_id", "p1").put("parent_name", "Alex")
+        val theirs = JSONObject(memory).put("id", "m2").put("parent_id", "p2").put("parent_name", "Sam")
+        enqueue(
+            """{"my_memories":[$mine],"family_memories":[$mine,$theirs],"shared_milestones":[],"favorites":[],"keepsakes":[$keepsake],"promises":[$promise],"co_parent_highlights":[$highlight]}"""
+        )
+        val book = api.memories("k1")
+        assertEquals(listOf("Alex"), book.myMemories.map { it.parentName })
+        assertEquals(listOf("p1", "p2"), book.familyMemories.map { it.parentId })
+        assertEquals(
+            Keepsake("ks", "drawing", "Bumpy Green Frog", "One tooth", listOf("Alex", "Sam"), "then"),
+            book.keepsakes.single(),
+        )
+        assertEquals(
+            KidPromise("pr", "question", "For Sam", "Do fireflies nap?", "open", "shared", null, "", "then", "now"),
+            book.promises.single(),
+        )
+        assertEquals(
+            CoParentHighlight("p2", "Sam", "Mama", listOf("Played Star Catch (score 11)"), null),
+            book.coParentHighlights.single(),
+        )
+        assertEquals(book, book.labelled(parent))
+        sent("/kids/k1/memories")
+        Unit
+    }
+
+    @Test
+    fun olderServerLeavesTheNewPagesEmpty() {
+        val body = """{"my_memories":[$memory],"shared_milestones":[],"favorites":[],"my_bond":null}"""
+        for (json in listOf(JSONObject(body), JSONObject(body).put("promises", JSONObject.NULL))) {
+            val book = Wire.memories(json)
+            assertEquals("", book.myMemories.single().parentId)
+            assertEquals("", book.myMemories.single().parentName)
+            assertTrue(book.familyMemories.isEmpty())
+            assertTrue(book.keepsakes.isEmpty())
+            assertTrue(book.promises.isEmpty())
+            assertTrue(book.coParentHighlights.isEmpty())
+            // What it did send is ours.
+            val labelled = book.labelled(parent).familyMemories.single()
+            assertEquals("p1", labelled.parentId)
+            assertEquals("Alex", labelled.parentName)
+        }
+    }
+
+    @Test
+    fun worldPromisesAndKeepsakes() = runBlocking {
+        val api = KinlingApiClient(mock.url("/").toString(), session.token)
+        // Kinds this version has never heard of still arrive.
+        val pinecone = JSONObject(keepsake).put("kind", "pinecone").put("detail", JSONObject.NULL)
+        enqueue(
+            """{"keepsakes":[$pinecone],"promises":[$promise],"co_parent_highlights":[$highlight],"action_stats":{"total_interactions":42,"by_action":{"feed":12,"play":9},"best_minigames":{"block_tower":9,"star_catch":14},"top_options":[{"option_id":"honey_pancakes","label":"Honey Pancakes","count":5}]}}"""
+        )
+        val world = api.world("k1")
+        sent("/kids/k1/world")
+        assertEquals("pinecone", world.keepsakes.single().kind)
+        assertEquals("", world.keepsakes.single().detail)
+        assertEquals("open", world.promises.single().status)
+        assertEquals("Mama", world.coParentHighlights.single().kidCallsMe)
+        assertEquals(
+            ActionStats(
+                42,
+                mapOf("feed" to 12, "play" to 9),
+                mapOf("block_tower" to 9, "star_catch" to 14),
+                listOf(TopOption("honey_pancakes", "Honey Pancakes", 5)),
+            ),
+            world.actionStats,
+        )
+        enqueue("""{"action_stats":{"total_interactions":0,"by_action":{},"best_minigames":{},"top_options":[]}}""")
+        assertTrue(api.world("k1").run { promises.isEmpty() && actionStats.bestMinigames.isEmpty() })
+        sent("/kids/k1/world")
+
+        enqueue(JSONObject(promise).put("status", "kept"))
+        assertEquals("kept", api.updatePromise("k1", "pr/1", PromiseStatus.kept).status)
+        val patch = sent("/kids/k1/promises/pr%2F1", "PATCH")
+        assertEquals(listOf("status"), patch.keys().asSequence().toList())
+        assertEquals("kept", patch.getString("status"))
+        enqueue(JSONObject(promise).put("note", "After the rain"))
+        assertEquals("After the rain", api.updatePromise("k1", "pr", note = "After the rain").note)
+        assertEquals(listOf("note"), sent("/kids/k1/promises/pr", "PATCH").keys().asSequence().toList())
+        enqueue(ok)
+        assertTrue(api.deletePromise("k1", "pr"))
+        sent("/kids/k1/promises/pr", "DELETE")
+        enqueue(ok)
+        assertTrue(api.deleteKeepsake("k1", "ks"))
+        sent("/kids/k1/keepsakes/ks", "DELETE")
+
+        enqueue("""{"detail":"Not Found"}""", 404)
+        assertEquals(404, (runCatching { api.world("k1") }.exceptionOrNull() as ApiError).status)
         Unit
     }
 

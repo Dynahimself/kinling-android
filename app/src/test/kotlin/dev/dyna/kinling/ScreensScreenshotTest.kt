@@ -39,7 +39,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.*
 
-internal val parent = Parent("p1", "Dyna", "Dada", AvatarColor.sage, Badge.star, null)
+internal val parent = Parent("p1", "Alex", "Papa", AvatarColor.sage, Badge.star, null)
 internal val session = Session("test_only", parent, "Our Nursery")
 internal val mochi =
     KidSummary(
@@ -58,10 +58,10 @@ internal val mochi =
         Accessory.leaf_crown,
         listOf(Accessory.none, Accessory.leaf_crown),
         Needs(82.0, 74.0, 91.0, 88.0, 65.0),
-        "Dada! I saved you a spot on my rug.",
+        "Papa! I saved you a spot on my rug.",
         1,
         null,
-        "Lily",
+        "Sam",
         "2026-12-28T10:00:00Z",
     )
 
@@ -166,7 +166,7 @@ class ScreensScreenshotTest {
                 "Our Nursery",
                 listOf(
                     parent,
-                    Parent("p2", "Lily", "Mama", AvatarColor.rose, Badge.heart, null),
+                    Parent("p2", "Sam", "Mama", AvatarColor.rose, Badge.heart, null),
                 ),
             ),
             false,
@@ -232,13 +232,13 @@ private fun sample(kid:KidSummary=mochi):Family {
             Family(store,session,scope,Catalog.bundled(context)) {}.apply {
                 connection=Connection.Live
                 detail=KidDetail(kid,traits,book.favorites,book.myBond,listOf(
-                    CoParent("p2","Lily","Mama",AvatarColor.rose,Badge.heart,
+                    CoParent("p2","Sam","Mama",AvatarColor.rose,Badge.heart,
                         java.time.Instant.now().minusSeconds(1200).toString(),"Read a star story")
                 ),emptyList(),emptyList())
                 speech=if(kid.stage==Stage.egg) Speech("Tap, tap… A tiny heartbeat taps back!","wiggle")
-                else Speech("Dada! Sunny circles! Can we save a little pancake for Mama?","nom",
-                    listOf(ToolEffect("favorite_learned","Loves Honey Pancakes"),ToolEffect("fridge_note_left","Left a note for Lily")))
-                parents=listOf(Parent("p2","Lily","Mama",AvatarColor.rose,Badge.heart,null))
+                else Speech("Papa! Sunny circles! Can we save one for our star hunt with Mama?","nom",
+                    listOf(ToolEffect("favorite_learned","Loves Honey Pancakes"),ToolEffect("promise_made","New plan: Star hunt")))
+                parents=listOf(Parent("p2","Sam","Mama",AvatarColor.rose,Badge.heart,null))
                 online=listOf("p2")
             }
         }
@@ -246,17 +246,39 @@ private fun sample(kid:KidSummary=mochi):Family {
 
     private val date="2026-12-29T16:30:00Z"
     private val traits=Personality(72.0,85.0,68.0,41.0,76.0,62.0)
-    private val book=Memories(listOf(
-        ParentMemory("m1","inside_joke","Dada calls pancakes sunny circles. We always save the tiniest one for Mama.",5,true,"llm",date,date),
-        ParentMemory("m2","promise","Dada promised we’d look for a moon rock in the garden after the rain.",4,false,"manual",date,date)),
-        listOf(Milestone("s","Our first blanket fort","We made a roof with two quilts and read until the stars came out.",Mood.proud,listOf("Dyna","Lily"),date)),
+    private fun memory(id:String,who:Parent,category:String,fact:String,hearts:Int,pinned:Boolean=false)=
+        ParentMemory(id,category,fact,hearts,pinned,"llm",date,date,who.id,who.displayName)
+    private val sam=Parent("p2","Sam","Mama",AvatarColor.rose,Badge.heart,null)
+    private val ours=listOf(
+        memory("m1",parent,"inside_joke","Papa calls pancakes sunny circles. We always save the tiniest one for Mama.",5,true),
+        memory("m2",parent,"habit","Papa checks under my bed for sleepy dragons. He says there are two.",4))
+    private val book=Memories(ours,
+        listOf(Milestone("s","Our first blanket fort","We made a roof with two quilts and read until the stars came out.",Mood.proud,listOf("Alex","Sam"),date)),
         listOf(Favorite("f","food","Honey Pancakes","loves","Sunny circles with the sticky edges!",date),
-        Favorite("q","game","Fireflies","curious","Where do they sleep in the daytime?",date)),
-        Bond("p1",68.0,74.0,"Loves your silly monster voices at bath time.",19,date))
+        Favorite("q","quirk","Calls bath “spash”","loves","Says it with both paws in the air.",date)),
+        Bond("p1",68.0,74.0,"Loves your silly monster voices at bath time.",19,date),
+        ours+memory("m3",sam,"moment","Mama let me stir the star soup. I only spilled a little.",4)+
+            memory("m4",sam,"preference","Mama hums the moon song when it rains.",3),
+        listOf(
+            Keepsake("k1","drawing","Bumpy Green Frog","He has one tooth and a very good hat.",listOf("Alex"),date),
+            Keepsake("k2","treasure","The Moon Pebble","Found under the third puddle.",listOf("Sam"),date),
+            Keepsake("k3","song","The Splashy Song","It goes splish, splish, BOO.",listOf("Alex","Sam"),date),
+            Keepsake("k4","craft","Paper Crane","It can fly if you believe in it.",listOf("Sam"),date)),
+        listOf(
+            promise("pr1","promise","Pillow fort tonight","A giant blanket cave, right after dinner.","open","Alex"),
+            promise("pr2","question","A question for Mama","Do fireflies ever get tired of glowing?","open","Sam"),
+            promise("pr3","wish","See a real shooting star","","open",null),
+            promise("pr4","plan","Plant sunflower seeds","","kept","Sam")),
+        listOf(CoParentHighlight("p2","Sam","Mama",listOf("Played Star Catch (score 14)","Read a bedtime star story","Went shiny pebble hunting"),
+            java.time.Instant.now().minusSeconds(1200).toString())))
+    private fun promise(id:String,kind:String,title:String,detail:String,status:String,who:String?)=
+        KidPromise(id,kind,title,detail,status,"shared",who,"",date,date)
+    private val stats=ActionStats(42,mapOf("feed" to 12,"play" to 9),mapOf("star_catch" to 14,"block_tower" to 9,"peek_a_boo" to 6),
+        listOf(TopOption("honey_pancakes","Honey Pancakes",5),TopOption("bedtime_story","Read Bedtime Story",4),TopOption("shiny_pebble_hunt","Shiny Pebble Hunt",3)))
     private val notes=listOf(
-        FridgeNote("n1","k1","Lily","p1","Mama and I stacked SEVEN blocks! I saved the blue one so you can do the top.","blocks",false,date),
-        FridgeNote("n2","k1","Lily","p1","I saw a star that looked like your hat. Please wear it for our story tonight!","star",false,date),
-        FridgeNote("n3","k1","Lily","p1","We made sunny circles. There’s one for you under the little red bowl.","pancake",true,date))
+        FridgeNote("n1","k1","Sam","p1","Mama and I stacked SEVEN blocks! I saved the blue one so you can do the top.","blocks",false,date),
+        FridgeNote("n2","k1","Sam","p1","I saw a star that looked like your hat. Please wear it for our story tonight!","star",false,date),
+        FridgeNote("n3","k1","Sam","p1","We made sunny circles. There’s one for you under the little red bowl.","pancake",true,date))
 
     @Composable
     private fun preview(panel:Panel?=null,game:Game?=null,kid:KidSummary=mochi,tab:Tab=Tab.Nursery) {
@@ -290,25 +312,57 @@ private fun sample(kid:KidSummary=mochi):Family {
     }
     @Test fun preferences()=render("settings_portrait",height=1460) { preview(tab=Tab.Settings) }
 
+    private fun chapter(chapter:Chapter,file:String?,width:Int=390,height:Int=1030,theme:Theme=Theme.STORYBOOK,about:String?=null,
+        data:Memories=book,totals:ActionStats?=stats,tapped:Tapped?=null,error:String?=null,scale:Float=1f) =
+        render(file,width,height,theme) {
+            val home=sample()
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density,scale)) { Shell(Tab.Scrapbook,{}) {
+                Column(Modifier.widthIn(max=695.dp).fillMaxSize().padding(horizontal=14.dp)) {
+                    ScrapHeader(home,mochi,chapter) {}
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical=9.dp),
+                        verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                        when(chapter) {
+                            Chapter.Memories -> MemoriesPage(mochi,data,home.family,about,false,tapped,error,{},{},{},{})
+                            Chapter.Growth -> GrowingUp(mochi,traits,data,totals,home.family,home.catalog,false,tapped,error,{ _,_ -> },{})
+                            else -> NoteCards(notes,"Papa",false) {}
+                        }
+                    }
+                }
+            } }
+        }
+
     @Test fun scrapbook() {
-        for(chapter in listOf(Chapter.Memories,Chapter.Growth,Chapter.Notes)) {
-            val theme=when(chapter) {
-                Chapter.Growth -> Theme.COTTAGE
-                Chapter.Notes -> Theme.STICKERBOOK
-                else -> Theme.STORYBOOK
-            }
-            render("scrapbook_${chapter.name.lowercase()}_portrait",height=if(chapter==Chapter.Growth) 1220 else 1030,theme=theme) {
-                val home=sample()
-                Shell(Tab.Scrapbook,{}) {
-                    Column(Modifier.fillMaxSize().padding(horizontal=14.dp)) {
-                        ScrapHeader(home,mochi,chapter) {}
-                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical=9.dp),
-                            verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                            when(chapter) {
-                                Chapter.Memories -> MemoriesPage(mochi,book,false,{},{},{})
-                                Chapter.Growth -> GrowingUp(mochi,traits,book)
-                                else -> NoteCards(notes,"Dada",false) {}
-                            }
+        chapter(Chapter.Memories,"scrapbook_memories_portrait",height=1240)
+        chapter(Chapter.Growth,"scrapbook_growth_portrait",height=2880,theme=Theme.COTTAGE)
+        chapter(Chapter.Notes,"scrapbook_notes_portrait",theme=Theme.STICKERBOOK)
+    }
+
+    @Test fun scrapbookFitsEveryWindow() {
+        chapter(Chapter.Memories,"scrapbook_memories_small",320,900,Theme.STICKERBOOK,"p2")
+        chapter(Chapter.Memories,"scrapbook_memories_landscape",1050,590,Theme.COTTAGE)
+        chapter(Chapter.Growth,"scrapbook_growth_small",320,3160,Theme.STICKERBOOK,
+            tapped=Tapped("pr4",book.promises.last(),PromiseStatus.kept))
+        chapter(Chapter.Growth,"scrapbook_growth_landscape",1050,1960,tapped=Tapped("pr1"),error="Couldn’t reach your household.")
+        for(theme in Theme.entries) chapter(Chapter.Growth,null,412,3000,theme,
+            data=book.copy(keepsakes=emptyList(),promises=emptyList(),coParentHighlights=emptyList()),
+            totals=ActionStats(0,emptyMap(),emptyMap(),emptyList()))
+        for(width in listOf(320,390)) {
+            chapter(Chapter.Memories,null,width,1900,Theme.COTTAGE,scale=1.3f)
+            chapter(Chapter.Growth,if(width==320) "scrapbook_growth_large" else null,width,3900,Theme.COTTAGE,scale=1.3f)
+        }
+        chapter(Chapter.Growth,null,720,360)
+    }
+
+    @Test fun doodles() = render("doodles_family",600,560) {
+        Column {
+            for(theme in Theme.entries) CompositionLocalProvider(LocalPalette provides theme.palette()) {
+                Column(Modifier.fillMaxWidth().background(palette.card).padding(10.dp)) {
+                    androidx.compose.material3.Text(theme.label())
+                    for(row in listOf("keepsake_saved","promise_made","promise_updated","question_queued","kid_word_coined","plan","wish",
+                        "drawing","craft","treasure","story","song","inside_joke","hands").chunked(7)) Row {
+                        for(tag in row) Row(Modifier.padding(5.dp)) {
+                            Doodle(tag,Modifier.size(50.dp))
+                            Doodle(tag,Modifier.size(18.dp))
                         }
                     }
                 }
