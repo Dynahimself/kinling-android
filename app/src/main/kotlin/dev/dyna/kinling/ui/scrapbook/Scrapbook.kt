@@ -407,10 +407,13 @@ internal fun Notes(home:Family,kid:KidSummary) {
     var notes by remember { mutableStateOf<List<FridgeNote>?>(null) }
     var reload by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(true) }
+    // News first. It stays up there once it's read, or it would be pulled away from under a finger.
+    var news by remember { mutableStateOf(emptySet<String>()) }
     LaunchedEffect(home.revision,reload) {
         loading=true
         try {
             notes=home.api.notes(kid.id).filter { it.targetParentId==home.me.id && it.kidId==kid.id }
+            news=news+notes.orEmpty().filter { !it.isRead }.map { it.id }
             home.error=null
         } catch(e:ApiError) { home.fail(e) }
         // Skipped on cancellation, when a newer request already owns this flag.
@@ -419,9 +422,7 @@ internal fun Notes(home:Family,kid:KidSummary) {
     Feedback(home.error)
     if(home.error!=null) BackLink("Check the fridge") { home.error=null; reload++ }
     val items=notes
-    if(items==null) {
-        if(loading) Text("Checking the fridge…")
-    } else NoteCards(items,home.me.kidCallsMe,home.busy) { note ->
+    fun read(note:FridgeNote) {
         home.action {
             home.api.readNote(kid.id,note.id)
             notes=notes?.map { if(it.id==note.id) it.copy(isRead=true) else it }
@@ -433,6 +434,11 @@ internal fun Notes(home:Family,kid:KidSummary) {
             }
         }
     }
+    val (fresh,old)=items.orEmpty().partition { it.id in news }
+    if(items==null && loading) Text("Checking the fridge…")
+    if(fresh.isNotEmpty()) NoteCards(fresh,home.me.kidCallsMe,home.busy,::read)
+    QuickNotes(home,kid)
+    if(items!=null && (old.isNotEmpty() || fresh.isEmpty())) NoteCards(old,home.me.kidCallsMe,home.busy,::read)
 }
 
 @Composable

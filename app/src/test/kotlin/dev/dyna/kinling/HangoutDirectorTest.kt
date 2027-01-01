@@ -89,12 +89,69 @@ class HangoutDirectorTest : TidyLooper() {
         }
     }
 
-    /** Feet only ever take whole steps, nobody leaves the room, and nobody is suddenly somewhere else. */
+    /** Whatever is in the corner is there to be used: one turn in five at least, even in a room that was never meant for it, and never the only thing there is to do. */
+    @Test
+    fun theCornerHasAPull() {
+        fun share(species: Species, room: Room, toy: RoomToy, what: HangoutActivity): Float {
+            var count = 0
+            var all = 0
+            for (seed in 0 until 6) HangoutDirector(species, Stage.toddler, seed).apply {
+                mind(room, Mood.happy, Daylight.Afternoon, toy)
+                begin(0f)
+                var turn = -1
+                live(120) { t ->
+                    if (turn != this.turn) {
+                        turn = this.turn
+                        all++
+                        if (activity == what) count++
+                        if (toy != RoomToy.CLASSIC && activity.ordinal !in listOf(HangoutActivity.WANDER.ordinal, HangoutActivity.WINDOW_WATCH.ordinal))
+                            assertTrue("$species hides behind the $toy for $activity: ${x(t) / reach}", x(t) / reach < .23f)
+                    }
+                }
+            }
+            return count / all.toFloat()
+        }
+        for (toy in RoomToy.entries.drop(1)) for (room in Room.entries) {
+            val what = toy.loves!!
+            var with = 0f
+            var without = 0f
+            for (species in Species.entries) {
+                with += share(species, room, toy, what) / Species.entries.size
+                without += share(species, room, RoomToy.CLASSIC, what) / Species.entries.size
+            }
+            println("$toy in the $room: $what $without -> $with")
+            assertTrue("$toy in the $room only makes it $with from $without", with > without * 1.25f && with > .2f)
+            assertTrue("$toy in the $room is all there is: $with", with < .5f)
+        }
+    }
+
+    /** A room nobody has touched goes on exactly as it did. */
+    @Test
+    fun withoutACornerNothingChanges() {
+        for (species in Species.entries) for (room in Room.entries) {
+            val one = director(species, room = room)
+            val other = HangoutDirector(species, Stage.toddler, 7).apply {
+                mind(room, Mood.happy, Daylight.Afternoon, RoomToy.CLASSIC)
+                begin(0f)
+            }
+            for (i in 0..300) {
+                one.advance(i * .7f)
+                other.advance(i * .7f)
+                assertEquals(one.activity, other.activity)
+                assertEquals(one.x(i * .7f), other.x(i * .7f), 0f)
+            }
+        }
+    }
+
+    /** Feet only ever take whole steps, nobody leaves the room, and nobody is suddenly somewhere else, whatever stands in the corner. */
     @Test
     fun everyWayIsWalked() {
-        for (species in Species.entries) for (reach in listOf(60f, 190f, 330f)) {
+        for (species in Species.entries) for (reach in listOf(40f, 50f, 60f, 68f, 190f, 330f)) for (corner in RoomToy.entries) for (side in -1..1) {
             val it = director(species, reach.toInt())
+            it.mind(Room.nursery, Mood.happy, Daylight.Afternoon, corner)
             it.within(reach)
+            // From the middle, or from where a window that was folded up has left it: right against a wall.
+            it.begin(0f, side * reach)
             var x = it.x(0f)
             var depth = it.depth(0f)
             var t = 0f
@@ -102,21 +159,55 @@ class HangoutDirectorTest : TidyLooper() {
             while (t < 900f) {
                 it.advance(t)
                 val now = it.x(t)
-                assertTrue("$species at $now of $reach", abs(now) <= reach + 1f)
-                assertTrue("$species jumps from $x to $now while ${it.activity} at $t", abs(now - x) < 23f)
-                assertTrue(it.depth(t) in 0f..1f)
-                assertTrue("$species goes from $depth to ${it.depth(t)}", abs(it.depth(t) - depth) < .2f)
+                // Words only for what went wrong: there are millions of frames here.
+                if (abs(now) > reach + .01f) fail("$species with the $corner at $now of $reach while ${it.activity} at $t")
+                if (abs(now - x) >= 23f) fail("$species jumps from $x to $now while ${it.activity} at $t")
+                if (it.depth(t) !in 0f..1f || abs(it.depth(t) - depth) >= .2f) fail("$species goes from $depth to ${it.depth(t)}")
                 if (it.travelling(t)) {
-                    assertTrue("$species walks ${now - x} facing ${it.dir}", (now - x) * it.dir > -.01f)
-                    assertTrue(it.strides >= 1)
+                    if ((now - x) * it.dir <= -.01f) fail("$species walks ${now - x} facing ${it.dir}")
+                    if (it.strides < 1) fail("$species walks in no steps at all")
                 }
                 far = maxOf(far, abs(now))
                 x = now
                 depth = it.depth(t)
                 t += 1 / 30f
             }
-            if (reach > 100f) assertTrue("$species only ever gets to $far of $reach", far > reach * .55f)
+            if (reach > 100f && corner == RoomToy.CLASSIC) assertTrue("$species only ever gets to $far of $reach", far > reach * .55f)
         }
+    }
+
+    /** All of the next [legs], step by step: wherever it goes from here, there is floor under it. */
+    private fun HangoutDirector.staysOnTheFloor(legs: Int, who: () -> String) {
+        repeat(legs) {
+            for (k in 0..24) {
+                val t = mix(start, end - .001f, k / 24f)
+                if (abs(x(t)) > reach + .01f) fail("${who()}, $activity: at ${x(t)} of $reach, ${t - start} s into it")
+            }
+            advance(end + .0001f)
+        }
+    }
+
+    /** Somebody stands where the new toy goes, in a room where a single hop is longer than the way out of there. */
+    @Test
+    fun aNewToyInANarrowRoomPushesNobodyThroughTheWall() {
+        var behind = 0
+        for (species in Species.entries) for (stage in Stage.entries.drop(1)) for (reach in listOf(30f, 40f, 50f, 60f, 68f)) for (corner in RoomToy.entries.drop(1)) for (seed in 0 until 12) for (side in -1..1) {
+            val it = HangoutDirector(species, stage, seed)
+            val room = Room.entries[seed % 4]
+            it.mind(room, Mood.happy, Daylight.Afternoon)
+            it.within(reach)
+            // Whoever was here all along stands a whole number of hops from the middle. Whoever came in through a door may stand anywhere.
+            it.begin(0f, side * (reach + 190f), .3f)
+            if (side != 0) it.advance(it.end + .0001f)
+            // Until it happens to be there, which not everybody ever is.
+            var legs = 0
+            while (legs++ < 60 && it.x(it.end - .001f) <= HangoutDirector.CLEAR * reach) it.advance(it.end + .0001f)
+            if (it.x(it.end - .001f) > HangoutDirector.CLEAR * reach) behind++
+            it.mind(room, Mood.happy, Daylight.Afternoon, corner)
+            it.staysOnTheFloor(12) { "$species $stage with a new $corner" }
+        }
+        println("$behind stood where the toy went")
+        assertTrue("Only $behind stood where the toy went", behind > 2000)
     }
 
     /** Asked about a moment before its first one, or about a way of no steps at all, it still is somewhere. */
@@ -161,25 +252,25 @@ class HangoutDirectorTest : TidyLooper() {
         assertTrue("Only $standing stood still", standing > 10)
     }
 
-    /** However little floor there is, whoever comes in through the door ends up on it. */
+    /** However little floor there is, whoever comes in through the door ends up on it, and stays there. */
     @Test
     fun everyDoorLeadsOntoTheFloor() {
-        for (species in Species.entries) for (stage in listOf(Stage.baby, Stage.toddler, Stage.big_kid)) for (room in Room.entries)
-            for (reach in listOf(30f, 40f, 55f, 80f, 120f, 200f)) for (seed in 0 until 8) for (side in listOf(-1f, 1f)) {
+        for (species in Species.entries) for (stage in listOf(Stage.baby, Stage.toddler, Stage.big_kid)) for (room in Room.entries) for (corner in RoomToy.entries)
+            for (reach in listOf(30f, 40f, 50f, 55f, 60f, 68f, 80f, 120f, 200f)) for (seed in 0 until 8) for (side in listOf(-1f, 1f)) {
                 val it = HangoutDirector(species, stage, seed)
-                it.mind(room, if (seed % 2 == 0) Mood.hungry else Mood.happy, Daylight.Afternoon)
+                it.mind(room, if (seed % 2 == 0) Mood.hungry else Mood.happy, Daylight.Afternoon, corner)
                 it.within(reach)
                 it.begin(3f, side * (reach + 190f), .3f)
-                assertTrue("$species walks in", it.strides > 0 && it.travelling(3f))
+                fun who() = "$species $stage in the $room with the $corner"
+                if (it.strides < 1 || !it.travelling(3f)) fail("${who()} doesn't walk in")
                 assertEquals("$species starts outside", side * (reach + 190f), it.x(3f), .01f)
                 assertEquals("$species faces the room", -side, it.dir, 0f)
-                repeat(10) { _ ->
-                    val there = it.x(it.arrive)
-                    assertTrue("$species $stage in the $room, ${it.activity}, goes to $there of $reach", abs(there) <= reach + .01f)
-                    val done = it.x(it.end - .0001f)
-                    assertTrue("$species $stage in the $room, ${it.activity}, ends at $done of $reach", abs(done) <= reach + .5f)
-                    it.advance(it.end + .0001f)
-                }
+                val there = it.x(it.arrive)
+                if (abs(there) > reach + .01f) fail("${who()}, ${it.activity}, goes to $there of $reach")
+                val done = it.x(it.end - .0001f)
+                if (abs(done) > reach + .01f) fail("${who()}, ${it.activity}, ends at $done of $reach")
+                it.advance(it.end + .0001f)
+                it.staysOnTheFloor(10, ::who)
             }
     }
 
@@ -545,6 +636,19 @@ class HangoutDirectorTest : TidyLooper() {
             home.live(3f)
             undisturbed.live(3.9f)
             assertEquals("$species has seen it", undisturbed.hangout.rig.lookX, home.hangout.rig.lookX, .15f)
+        }
+    }
+
+    /** A tap on what stands in the corner, which is down there on the right. */
+    @Test
+    fun itLooksAtTheCorner() {
+        for (species in Species.entries) for (toy in RoomToy.entries.drop(1)) {
+            val home = Home(species)
+            home.live(1f)
+            home.impulse.tap(toy.prop!!)
+            home.live(.9f)
+            assertTrue("$species looks ${home.hangout.rig.lookX} across to the $toy", home.hangout.rig.lookX > .2f)
+            assertTrue("$species looks ${home.hangout.rig.lookY} down to the $toy", home.hangout.rig.lookY > .1f)
         }
     }
 

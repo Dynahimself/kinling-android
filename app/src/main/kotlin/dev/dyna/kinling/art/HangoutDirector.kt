@@ -31,6 +31,9 @@ internal class HangoutDirector(val species: Species, val stage: Stage, private v
         private set
     var light = Daylight.Afternoon
         private set
+    /** What the family put in the corner. */
+    var corner = RoomToy.CLASSIC
+        private set
     var reach = 290f
         private set
 
@@ -85,10 +88,11 @@ internal class HangoutDirector(val species: Species, val stage: Stage, private v
     private var earlier = -1
 
     /** Somebody with a mind of its own, in [room]. What it's doing now it finishes first. */
-    fun mind(room: Room, mood: Mood, light: Daylight) {
+    fun mind(room: Room, mood: Mood, light: Daylight, corner: RoomToy = RoomToy.CLASSIC) {
         this.room = room
         this.mood = mood
         this.light = light
+        this.corner = corner
     }
 
     /** How much floor there is. Whoever stands where there isn't any now comes back at the next step. */
@@ -185,7 +189,8 @@ internal class HangoutDirector(val species: Species, val stage: Stage, private v
         pick = (roll(2) * 12).toInt()
         toy = motion.toy(room, pick)
         snack = motion.treat(pick)
-        reads = light == Daylight.Night || light == Daylight.Evening && pick % 4 != 0 || pick % 2 == 0
+        reads = if (corner == RoomToy.ART_EASEL) pick % 4 == 0
+            else light == Daylight.Night || light == Daylight.Evening && pick % 4 != 0 || pick % 2 == 0
         if (activity == HangoutActivity.WANDER) {
             loops = 3 + (roll(3) * 2).toInt()
             stroll(t)
@@ -243,9 +248,12 @@ internal class HangoutDirector(val species: Species, val stage: Stage, private v
                 depth = .8f
             }
         }
-        head(t, (x + loose) * reach, depth)
+        head(t, (beside(x) + loose) * reach, depth, if (corner == RoomToy.CLASSIC) reach else CLEAR * reach)
         end = arrive + loops * cycle
     }
+
+    /** Something in the corner would hide whoever sits down behind it. Its friends sit next to it, the others across the room. */
+    private fun beside(x: Float) = if (corner == RoomToy.CLASSIC || x <= .1f) x else if (activity == corner.loves) .1f else -x
 
     /** One leg of a stroll, usually to the side with more room, and something at the end of it. */
     private fun stroll(t: Float) {
@@ -268,7 +276,7 @@ internal class HangoutDirector(val species: Species, val stage: Stage, private v
     }
 
     /** Whole strides only, or its feet would have to slide for the rest. */
-    private fun head(t: Float, x: Float, depth: Float) {
+    private fun head(t: Float, x: Float, depth: Float, most: Float = reach) {
         fromX = toX
         fromDepth = toDepth
         toDepth = near(x, depth)
@@ -280,11 +288,20 @@ internal class HangoutDirector(val species: Species, val stage: Stage, private v
         if (entering) {
             // Coming in takes at least one. Where the floor is narrower than a hop is long, the last one is cut to fit.
             strides = max(1, strides)
-            toX = (fromX + dir * strides * one).coerceIn(-reach, reach)
+            toX = (fromX + dir * strides * one).coerceIn(-reach, most)
         } else {
             while (strides > 0 && abs(fromX + dir * strides * one) > reach) strides--
-            if (strides == 1 && abs(toDepth - fromDepth) < .3f) strides = 0
-            toX = fromX + dir * strides * one
+            // Whole steps again: one less on the way to the corner, and one more on the way out of it.
+            if (dir > 0) while (strides > 0 && fromX + strides * one > most) strides--
+            if (fromX > most && strides == 0) {
+                strides = 1
+                dir = -1f
+            }
+            val leaving = dir < 0 && fromX > most
+            if (leaving) while (fromX - strides * one > most && fromX - (strides + 1) * one >= -reach) strides++
+            if (strides == 1 && !leaving && abs(toDepth - fromDepth) < .3f) strides = 0
+            // Where a single hop is longer than the way to the wall, the one out of the corner is cut to fit as well.
+            toX = (fromX + dir * strides * one).coerceIn(-reach, reach)
         }
         if (strides == 0) toDepth = fromDepth
         arrive = t + strides * motion.beat
@@ -299,7 +316,8 @@ internal class HangoutDirector(val species: Species, val stage: Stage, private v
     }
 
     fun weight(what: HangoutActivity): Float {
-        val place = PLACES[room.ordinal * 8 + what.ordinal]
+        // Whatever the corner is for comes first, even in a room that was never meant for it.
+        val place = PLACES[room.ordinal * 8 + what.ordinal].let { if (what == corner.loves) max(1f, it) * KEEN else it }
         val nature = when (what) {
             HangoutActivity.WANDER -> when (species) {
                 Species.puppy, Species.fox -> 1.5f
@@ -439,6 +457,11 @@ internal class HangoutDirector(val species: Species, val stage: Stage, private v
     companion object {
         /** How large somebody at a depth is, next to somebody right in front. */
         fun size(depth: Float) = .82f + .18f * depth
+
+        /** How much more often a kid does what there is something in the corner for. */
+        const val KEEN = 3f
+        /** How far to the right the floor is clear when there's something in the corner. */
+        const val CLEAR = .22f
 
         // How each room is used, in the order of the activities.
         private val PLACES = floatArrayOf(

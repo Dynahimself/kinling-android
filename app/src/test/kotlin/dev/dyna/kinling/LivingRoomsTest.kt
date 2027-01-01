@@ -20,8 +20,8 @@ class LivingRoomsTest : TidyLooper() {
     private val h = 378
 
     private fun Canvas.scene(room: Room, light: Daylight, p: Palette, weather: SpaceWeather, t: Float, impulse: RoomImpulse? = null, kid: Portrait? = null,
-        width: Float = w.toFloat(), height: Float = h.toFloat()) {
-        val art = RoomArt(room, light, p, weather)
+        width: Float = w.toFloat(), height: Float = h.toFloat(), decor: RoomDecor = RoomDecor.classic(room)) {
+        val art = RoomArt(room, light, p, weather, decor)
         art.draw(this, width, height, t, impulse)
         if (kid != null) {
             // As the nursery lays them out: the kid in the middle, and the nearest weather before it.
@@ -30,12 +30,13 @@ class LivingRoomsTest : TidyLooper() {
             KinlingArt(kid, p).draw(this, width, height * .88f - 18f, t)
             restore()
         }
-        if (art.closer) art.drawNear(this, width, height, t)
+        if (art.closer) art.drawNear(this, width, height, t, impulse)
     }
 
-    private fun frame(room: Room, light: Daylight, weather: SpaceWeather, t: Float, theme: Theme = Theme.STORYBOOK, impulse: RoomImpulse? = null): IntArray {
+    private fun frame(room: Room, light: Daylight, weather: SpaceWeather, t: Float, theme: Theme = Theme.STORYBOOK, impulse: RoomImpulse? = null,
+        decor: RoomDecor = RoomDecor.classic(room)): IntArray {
         val image = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        Canvas(image).scene(room, light, theme.palette(), weather, t, impulse)
+        Canvas(image).scene(room, light, theme.palette(), weather, t, impulse, decor = decor)
         return IntArray(w * h).also {
             image.getPixels(it, 0, w, 0, 0, w, h)
             image.recycle()
@@ -350,7 +351,15 @@ class LivingRoomsTest : TidyLooper() {
 
     // -- What a tap does ----------------------------------------------------------------------
 
-    private val homes = RoomProp.entries.associateWith { prop -> Room.entries.first { prop in RoomProp.within(it) } }
+    /** What has to stand in the corner for a prop to be there at all. */
+    private fun RoomProp.toy() = RoomToy.entries.find { it.prop == this } ?: RoomToy.CLASSIC
+
+    private fun RoomProp.decor(room: Room) = RoomDecor.classic(room).copy(toy = toy())
+
+    /** A room for each of them. What a family brings itself can stand in any, so it gets to see them all. */
+    private val homes = RoomProp.entries.associateWith { prop ->
+        if (prop.toy() == RoomToy.CLASSIC) Room.entries.first { prop in RoomProp.within(it) } else Room.entries[prop.ordinal % 4]
+    }
 
     @Test
     fun everyPropAnswersATapAndForgetsIt() {
@@ -361,8 +370,8 @@ class LivingRoomsTest : TidyLooper() {
                 // The first frame after a tap is the one that dates it.
                 impulse.settle(4f)
                 // Around the thing itself, and a clock is a small one.
-                val reach = if (prop == RoomProp.CLOCK) 62f else 130f
-                return changed(frame(room, light, weather, 4f + age), frame(room, light, weather, 4f + age, impulse = impulse),
+                val reach = if (prop == RoomProp.CLOCK || prop.toy() != RoomToy.CLASSIC) 62f else 130f
+                return changed(frame(room, light, weather, 4f + age, decor = prop.decor(room)), frame(room, light, weather, 4f + age, impulse = impulse, decor = prop.decor(room)),
                     prop.x - reach, prop.y - reach * .7f, prop.x + reach, prop.y + reach)
             }
             assertEquals("$prop jumps", 0f, at(0f), .004f)
@@ -401,20 +410,46 @@ class LivingRoomsTest : TidyLooper() {
     @Test
     fun aFingerFindsWhatItPointsAt() {
         // A tall phone, a small one, a landscape window and a desktop.
-        for ((width, height) in listOf(366f to 325f, 296f to 155f, 537f to 155f, 440f to 300f, 760f to 440f)) for (room in Room.entries) {
+        for ((width, height) in listOf(366f to 325f, 296f to 155f, 537f to 155f, 440f to 300f, 760f to 440f)) for (room in Room.entries) for (toy in RoomToy.entries) {
             val zoom = maxOf(height / 450, width / 940)
             fun touch(x: Float, y: Float) =
                 RoomProp.at(room, RoomArt.across(width / 2 + (x - 300) * zoom, width, height), RoomArt.down(height / 2 + (y - 225) * zoom, width, height),
-                    RoomArt.kid(width, height))
-            for (prop in RoomProp.within(room)) assertEquals("$room", prop, touch(prop.x, prop.y))
+                    RoomArt.kid(width, height), toy = toy)
+            // Everything can still be touched in its middle, whatever is new in front of it.
+            for (prop in RoomProp.within(room, toy)) assertEquals("$room with $toy", prop, touch(prop.x, prop.y))
             // The face, both paws and the feet belong to the kid, whatever is behind them.
             val kid = RoomArt.kid(width, height)
             for ((x, y) in listOf(300f to 225f, 240f to 180f, 360f to 180f, 300f to 130f, 210f to 290f, 390f to 290f, 300f to 380f))
                 assertNull("$room at $x, $y", touch(300 + (x - 300) * kid, 225 + (y - 225) * kid))
             assertNull("The floor", touch(40f, 420f))
         }
-        assertEquals(RoomProp.entries.toSet(), Room.entries.flatMap(RoomProp::within).toSet())
+        assertEquals(RoomProp.entries.toSet(), Room.entries.flatMap { room -> RoomToy.entries.flatMap { RoomProp.within(room, it) } }.toSet())
         assertEquals(RoomProp.entries.size, RoomProp.entries.map { it.deed }.toSet().size)
+    }
+
+    /** The corner is a place of its own: in front of the furniture, to the side of the kid and out of the way of every other prop. */
+    @Test
+    fun theCornerIsNobodyElses() {
+        val corner = RoomToy.entries.mapNotNull { it.prop }
+        assertEquals(5, corner.size)
+        for (toy in corner) {
+            assertTrue("The kid stands to its left", toy.left > 300 + 112)
+            for (other in RoomProp.entries - corner.toSet()) assertTrue("$toy and $other",
+                toy.left >= other.right || toy.right <= other.left || toy.top >= other.bottom || toy.bottom <= other.top)
+        }
+        // All of what is painted there is where a finger would look for it, in every room and weather.
+        for (toy in RoomToy.entries.drop(1)) for (room in Room.entries) {
+            val (left, right) = toy.prop!!.left - 12 to toy.prop!!.right + 12
+            val art = RoomArt(room, Daylight.Afternoon, Storybook, decor = RoomDecor.classic(room).copy(toy = toy))
+            val image = Bitmap.createBitmap(1200, 900, Bitmap.Config.ARGB_8888)
+            art.drawCorner(Canvas(image), 2 * CORNER_X, 2 * CORNER_Y, 2f)
+            val pixels = IntArray(1200 * 900).also { image.getPixels(it, 0, 1200, 0, 0, 1200, 900) }
+            image.recycle()
+            val solid = pixels.indices.filter { pixels[it] ushr 24 > 120 }
+            assertTrue("$toy", solid.size > 9000)
+            assertTrue("$toy is ${solid.minOf { it % 1200 } / 2}..${solid.maxOf { it % 1200 } / 2} wide", solid.all { it % 1200 / 2f in left..right })
+            assertTrue("$toy is ${solid.minOf { it / 1200 } / 2}..${solid.maxOf { it / 1200 } / 2} high", solid.all { it / 1200 / 2f in toy.prop!!.top - 16..toy.prop!!.bottom + 6 })
+        }
     }
 
     // -- Galleries ----------------------------------------------------------------------------
@@ -436,13 +471,13 @@ class LivingRoomsTest : TidyLooper() {
     }
 
     @Test
-    fun afterATap() = grid("living_rooms_taps", 4, 7, 510, 422) { i ->
+    fun afterATap() = grid("living_rooms_taps", 4, RoomProp.entries.size, 510, 422) { i ->
         val prop = RoomProp.entries[i / 4]
         val age = listOf(.15f, .45f, .9f, 1.6f)[i % 4]
         val impulse = RoomImpulse()
         impulse.tap(prop)
         impulse.settle(4f)
-        scene(homes.getValue(prop), if (i / 4 % 2 == 0) Daylight.Afternoon else Daylight.Evening, Storybook, SpaceWeather.entries[i / 4 % 4], 4f + age, impulse, kid(i / 4 + 2))
+        scene(homes.getValue(prop), if (i / 4 % 2 == 0) Daylight.Afternoon else Daylight.Evening, Storybook, SpaceWeather.entries[i / 4 % 4], 4f + age, impulse, kid(i / 4 + 2), decor = prop.decor(homes.getValue(prop)))
         "${prop.deed} · %.2f s".format(age)
     }
 }

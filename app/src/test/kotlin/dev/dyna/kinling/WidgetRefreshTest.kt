@@ -8,6 +8,7 @@ import android.widget.RemoteViews
 import androidx.work.*
 import androidx.work.testing.*
 import dev.dyna.kinling.art.*
+import dev.dyna.kinling.data.ParentVibe
 import dev.dyna.kinling.data.QuietHours
 import dev.dyna.kinling.net.*
 import dev.dyna.kinling.ui.theme.Theme
@@ -153,6 +154,51 @@ class WidgetRefreshTest : TidyLooper() {
             IntArray(image.width*image.height).also { image.getPixels(it,0,image.width,0,0,image.width,image.height) }.contentHashCode()
         }
         assertEquals(4,pictures.toSet().size)
+    }
+
+    /** Whatever can be seen is another picture once, and whatever can't be isn't one at all. */
+    @Test fun decorStyleAndBadgeAreOtherPictures() {
+        signIn()
+        val store=app.store
+        var n=0
+        fun sent(what:String,times:Int,change:()->Unit) {
+            change()
+            answer(app.store.nursery!!.kids.single(),"${n++}")
+            assertEquals(what,times,tick())
+            answer(app.store.nursery!!.kids.single(),"${n++}")
+            assertEquals("$what, twice",0,tick())
+        }
+        sent("The first one",1) {}
+        val decor=RoomDecor.classic(Room.nursery)
+        sent("A rug",1) { store.decorate(Room.nursery,decor.copy(rug=RugStyle.STARLIGHT)) }
+        sent("Lamps",1) { store.decorate(Room.nursery,store.decor(Room.nursery).copy(lamp=LampStyle.STAR_GARLAND)) }
+        sent("A beanbag",1) { store.decorate(Room.nursery,store.decor(Room.nursery).copy(toy=RoomToy.BEANBAG)) }
+        sent("The same once more",0) { store.decorate(Room.nursery,store.decor(Room.nursery).copy()) }
+        sent("Another room",0) { store.decorate(Room.bath,RoomDecor.classic(Room.bath).copy(toy=RoomToy.TOY_BASKET)) }
+        sent("A badge nobody would see",0) { store.feel(ParentVibe.STUDYING) }
+        sent("A card, badge and all",1) { store.frame(WidgetStyle.STATUS_CARD) }
+        sent("Another badge",1) { store.feel(ParentVibe.GAMING) }
+        sent("A window",1) { store.frame(WidgetStyle.POCKET_WINDOW) }
+        sent("No badge",1) { store.feel(ParentVibe.NONE) }
+        sent("The room, as it was",1) { store.frame(WidgetStyle.LIVING_ROOM) }
+        sent("Swept clean",1) { store.decorate(Room.nursery,decor) }
+        store.signOut()
+        assertEquals(1,tick())
+        assertEquals(0,tick())
+        store.frame(WidgetStyle.POCKET_WINDOW)
+        assertEquals("An empty nest in a window",1,tick())
+        assertEquals(0,tick())
+        store.feel(ParentVibe.STUDYING)
+        assertEquals("Nobody is there to wear it",0,tick())
+    }
+
+    /** What goes to the launcher goes through a pipe that is only so wide. */
+    @Test fun everyPictureFitsThroughTheBinder() {
+        for(density in listOf(.75f,1f,1.5f,2f,2.625f,3f,3.5f,4f)) for(width in 100..620 step 7) for(height in 100..420 step 9) {
+            val (w,h)=Widgets.pixels(width,height,density)
+            assertTrue("$width x $height at $density is $w x $h",w*h<=210000 && w>=100 && h>=100)
+            assertEquals("$width x $height is out of shape",width/height.toFloat(),w/h.toFloat(),.03f*width/height)
+        }
     }
 
     @Test fun launcherRequestsAlwaysDraw() {

@@ -19,6 +19,10 @@ enum class SpaceWeather(val line: String) {
     val next get() = entries[(ordinal + 1) % entries.size]
 }
 
+/** The front corner, where the family puts one thing of its own: the middle of it, and the floor under it. */
+internal const val CORNER_X = 488f
+internal const val CORNER_Y = 395f
+
 /**
  * Something in a room that answers a finger. The box is where it can be touched, in the room's own 600 × 450 units,
  * and is generous, because a room on a small phone is no wider than a thumb is long.
@@ -30,7 +34,15 @@ enum class RoomProp(val deed: String, val left: Float, val top: Float, val right
     KETTLE("Lift the kettle lid", 430f, 84f, 1000f, 312f),
     DUCK("Squeeze the rubber ducky", 36f, 130f, 158f, 238f),
     TUB("Stir up the bubbles", -400f, 130f, 1000f, 312f),
-    TREE("Shake the tree", -400f, -200f, 1000f, 236f);
+    TREE("Shake the tree", -400f, -200f, 1000f, 236f),
+    // Only one of these at a time, and below everything above.
+    NOOK("Press start"),
+    EASEL("Dab on some paint"),
+    TRAY("Stir the tea"),
+    BASKET("Rummage in the toy basket"),
+    BEANBAG("Plump up the beanbag");
+
+    constructor(deed: String) : this(deed, CORNER_X - 62, 313f, CORNER_X + 62, 403f)
 
     val x get() = when (this) {
         BUNTING -> 48f
@@ -54,18 +66,21 @@ enum class RoomProp(val deed: String, val left: Float, val top: Float, val right
         private val bath = listOf(DUCK, WINDOW, TUB)
         private val backyard = listOf(TREE)
 
-        /** Whatever can be touched in [room], the thing in front first. */
-        fun within(room: Room) = when (room) {
-            Room.nursery -> nursery
-            Room.kitchen -> kitchen
-            Room.bath -> bath
-            Room.backyard -> backyard
+        /** Whatever can be touched in [room] with [toy] in the corner, the thing in front first. */
+        fun within(room: Room, toy: RoomToy = RoomToy.CLASSIC): List<RoomProp> {
+            val own = when (room) {
+                Room.nursery -> nursery
+                Room.kitchen -> kitchen
+                Room.bath -> bath
+                Room.backyard -> backyard
+            }
+            return if (toy.prop == null) own else listOf(toy.prop) + own
         }
 
         /**
          * The one at a place in [room], or null for the kid, who stands in front of everything, and for plain wall and
          * floor. [kid] is how tall it is for the room: one, or less in a wide window that shows only a strip of the walls.
-         * One that is up and about is wherever [middle], [half], [top] and [bottom] say.
+         * One that is up and about is wherever [middle], [half], [top] and [bottom] say. Only the [toy] stands in front of it.
          */
         fun at(
             room: Room,
@@ -76,7 +91,9 @@ enum class RoomProp(val deed: String, val left: Float, val top: Float, val right
             half: Float = 112f * kid,
             top: Float = 225f - 121f * kid,
             bottom: Float = Float.MAX_VALUE,
+            toy: RoomToy = RoomToy.CLASSIC,
         ): RoomProp? {
+            toy.prop?.let { if (x in it.left..it.right && y in it.top..it.bottom) return it }
             if (abs(x - middle) < half && y > top && y < bottom) return null
             return within(room).firstOrNull { x in it.left..it.right && y in it.top..it.bottom }
         }

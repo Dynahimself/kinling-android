@@ -218,9 +218,12 @@ class MotionFrameTest : TidyLooper() {
             val w = 4 * wide / unit
             val h = 4 * high / unit
             val across = w >= 1.5f * h
-            val frame = if (across) minOf(.49f * w, 1.15f * h) to h - 6f else w to .64f * h
+            val frame = if (across) minOf(.49f * w, 1.15f * h) to h - 6f else w to minOf(w, .64f * h)
+            // A high picture keeps its kid just above the bubble.
+            val bubble = maxOf(.66f * h, h - 74)
+            val air = if (across) 0f else bubble - 5 - .9f * frame.second - .28f * (bubble - .66f * h)
             val scale = unit * minOf(frame.first, frame.second) / 340f
-            val bar = unit * ((if (across) 0f else 9f) + frame.second / 2) + scale * (134f + BAR - 304f)
+            val bar = unit * (air + frame.second / 2) + scale * (134f + BAR - 304f)
             assertEquals("$stage on $wide x $high", emptyList<String>(), image.ropes(unit * frame.first / 2, 62f * scale, 0, bar.toInt()))
             if (stage == Stage.toddler) image.save("widget_perch_${wide}_$high") else image.recycle()
         }

@@ -27,3 +27,9 @@
 
 # What a kid is up to, by name, in case anybody ever writes that down.
 -keep enum dev.dyna.kinling.art.HangoutActivity,dev.dyna.kinling.art.EggPlay { *; }
+
+# How a family has done up its rooms, what hangs on the home screen and which badge it wears, all kept by name.
+-keep enum dev.dyna.kinling.art.RugStyle,dev.dyna.kinling.art.LampStyle,dev.dyna.kinling.art.RoomToy,dev.dyna.kinling.art.RoomProp,dev.dyna.kinling.data.ParentVibe,dev.dyna.kinling.widget.WidgetStyle { *; }
+
+# Which drawer is open, which shelf of it, and the notes in it. Saved state brings them back by name.
+-keep enum dev.dyna.kinling.ui.Panel,dev.dyna.kinling.ui.nursery.Shelf,dev.dyna.kinling.ui.scrapbook.Closeness { *; }

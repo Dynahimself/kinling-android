@@ -89,9 +89,10 @@ fun Playroom(
     covered: Boolean = false,
     hangout: Hangout? = null,
     act: Act = Act.POSE,
+    decor: RoomDecor = RoomDecor.classic(room),
 ) {
     val p = palette
-    val art = remember(room, light, p, weather) { RoomArt(room, light, p, weather) }
+    val art = remember(room, light, p, weather, decor) { RoomArt(room, light, p, weather, decor) }
     var onScreen by remember { mutableStateOf(true) }
     val time = clock ?: roomClock(onScreen && !covered, impulse, hangout)
     val placement =
@@ -129,7 +130,7 @@ fun Playroom(
             }
         }
         if (art.closer) Canvas(Modifier.matchParentSize().graphicsLayer()) {
-            art.drawNear(drawContext.canvas.nativeCanvas, size.width, size.height, time.floatValue)
+            art.drawNear(drawContext.canvas.nativeCanvas, size.width, size.height, time.floatValue, impulse)
         }
     }
 }
@@ -140,11 +141,11 @@ private class Floor {
 }
 
 /**
- * One of the four rooms in one light and one weather. What never moves is painted once into a bitmap with a hole where
+ * One of the four rooms in one light and one weather, done up as the family likes it. What never moves is painted once into a bitmap with a hole where
  * the sky shows. Every frame paints the sky, the bitmap, and then whatever the wind, the tap or the kettle is moving.
  */
-class RoomArt(room: Room, light: Daylight, palette: Palette, weather: SpaceWeather = SpaceWeather.BREEZY) {
-    private val scene = RoomLife(room, light, palette, weather)
+class RoomArt(room: Room, light: Daylight, palette: Palette, weather: SpaceWeather = SpaceWeather.BREEZY, decor: RoomDecor = RoomDecor.classic(room)) {
+    private val scene = RoomLife(room, light, palette, weather, decor)
     private var backdrop: Bitmap? = null
     private val place = Matrix()
 
@@ -152,21 +153,18 @@ class RoomArt(room: Room, light: Daylight, palette: Palette, weather: SpaceWeath
     internal var painted = 0
         private set
 
-    /** Some weather also passes in front of the kid. */
-    val closer = room == Room.backyard
+    /** Some weather also passes in front of the kid, and whatever stands in the front corner does too. */
+    val closer = room == Room.backyard || decor.toy != RoomToy.CLASSIC
 
     /** [time] in seconds. After the first one at this size, a frame allocates nothing. */
     fun draw(canvas: Canvas, width: Float, height: Float, time: Float = 0f, impulse: RoomImpulse? = null) {
-        // A bitmap made for these units would be blurred by a canvas that enlarges them, such as a widget's.
-        if (!canvas.isHardwareAccelerated) {
-            @Suppress("DEPRECATION") canvas.getMatrix(place)
-            if (abs(place.mapRadius(1f) - 1) > .01f) {
-                drawOnce(canvas, width, height, time, impulse)
-                return
-            }
+        if (enlarged(canvas)) {
+            drawOnce(canvas, width, height, time, impulse)
+            return
         }
         val walls = walls(width, height) ?: return
         scene.c = canvas
+        scene.handy = true
         scene.now(time, impulse)
         canvas.save()
         canvas.clipRect(0f, 0f, width, height)
@@ -176,28 +174,53 @@ class RoomArt(room: Room, light: Daylight, palette: Palette, weather: SpaceWeath
         canvas.restore()
     }
 
-    /** The same picture without keeping anything for a second one, sharp on a canvas of any scale. */
-    fun drawOnce(canvas: Canvas, width: Float, height: Float, time: Float = 0f, impulse: RoomImpulse? = null) {
+    /** A bitmap made for these units would be blurred by a canvas that enlarges them, such as a widget's. */
+    private fun enlarged(canvas: Canvas): Boolean {
+        if (canvas.isHardwareAccelerated) return false
+        @Suppress("DEPRECATION") canvas.getMatrix(place)
+        return abs(place.mapRadius(1f) - 1) > .01f
+    }
+
+    /**
+     * The same picture without keeping anything for a second one, sharp on a canvas of any scale. A frame on the home screen
+     * says for itself how large the room is in it, and where its ceiling starts.
+     */
+    fun drawOnce(canvas: Canvas, width: Float, height: Float, time: Float = 0f, impulse: RoomImpulse? = null,
+        scale: Float = zoom(width, height), ceiling: Float = height / 2 - 225 * scale) {
+        fun staged(paint: () -> Unit) = scene.at(width / 2 - 300 * scale, ceiling, scale) { paint() }
         scene.c = canvas
+        scene.handy = false
         scene.now(time, impulse)
         canvas.save()
         canvas.clipRect(0f, 0f, width, height)
-        staged(width, height) { scene.behind() }
+        staged { scene.behind() }
         // The walls keep their window open, so they need a sheet of their own.
         canvas.saveLayer(0f, 0f, width, height, null)
-        staged(width, height) { scene.walls() }
+        staged { scene.walls() }
         canvas.restore()
-        staged(width, height) { scene.front() }
+        staged { scene.front() }
         canvas.restore()
     }
 
-    /** The nearest petals and flakes, for a canvas in front of the kid. */
-    fun drawNear(canvas: Canvas, width: Float, height: Float, time: Float = 0f) {
+    /** Only what stands in the front corner, on any other floor: [x] and [y] are where it stands, [scale] how large a unit is. */
+    fun drawCorner(canvas: Canvas, x: Float, y: Float, scale: Float) {
         scene.c = canvas
-        scene.now(time, null)
+        scene.handy = false
+        scene.now(0f, null)
+        scene.at(x - CORNER_X * scale, y - CORNER_Y * scale, scale) { scene.corner() }
+    }
+
+    /** The front corner and the nearest petals and flakes, for a canvas in front of the kid. */
+    fun drawNear(canvas: Canvas, width: Float, height: Float, time: Float = 0f, impulse: RoomImpulse? = null) {
+        scene.c = canvas
+        scene.handy = backdrop != null && !enlarged(canvas)
+        scene.now(time, impulse)
         canvas.save()
         canvas.clipRect(0f, 0f, width, height)
-        staged(width, height) { scene.near() }
+        staged(width, height) {
+            scene.corner()
+            scene.near()
+        }
         canvas.restore()
     }
 
@@ -216,6 +239,7 @@ class RoomArt(room: Room, light: Daylight, palette: Palette, weather: SpaceWeath
         val image = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         scene.c = Canvas(image)
         staged(width, height) { scene.walls() }
+        scene.cut(zoom(width, height))
         painted++
         backdrop = image
         return image
@@ -235,13 +259,16 @@ class RoomArt(room: Room, light: Daylight, palette: Palette, weather: SpaceWeath
 }
 
 /** What everything in one room agrees on: its colours, and how much light there is where. */
-internal open class RoomPaint(val room: Room, val light: Daylight, p: Palette, val weather: SpaceWeather) : Sketch(p, scene = true) {
+internal open class RoomPaint(val room: Room, val light: Daylight, p: Palette, val weather: SpaceWeather, val decor: RoomDecor = RoomDecor.classic(room)) :
+    Sketch(p, scene = true) {
     val night = light == Daylight.Night
     val evening = light == Daylight.Evening
     val late = night || evening
     /** The fairy lights, candles and lanterns are on. */
     val lit = late || p.isDark
     val yard = room == Room.backyard
+    /** The front corner is. */
+    val taken = decor.toy != RoomToy.CLASSIC
     val rainy = weather == SpaceWeather.RAINY
     val snowy = weather == SpaceWeather.SNOWY
     val blossom = weather == SpaceWeather.PETALS
@@ -309,14 +336,17 @@ internal open class RoomPaint(val room: Room, val light: Daylight, p: Palette, v
     val skyLight: Shader =
         if (yard && lamplight != null) ComposeShader(skyWash, lamplight.shader, PorterDuff.Mode.MULTIPLY) else skyWash
 
+    /** In a catalogue everything lies in a good light. */
+    var onShow = false
+
     /** Whatever is painted next is inside, around here. */
     fun inside(x: Float, y: Float) {
-        glaze = lamplight?.at(x, y)
+        glaze = if (onShow) null else lamplight?.at(x, y)
     }
 
     /** Whatever is painted next is out in the open, which behind a window is another light altogether. */
     fun outside(x: Float, y: Float) {
-        glaze = if (yard) lamplight?.at(x, y) else pane
+        glaze = if (onShow) null else if (yard) lamplight?.at(x, y) else pane
     }
 
     /** Rain and snow keep a pale light of their own. Under a lantern they would pass for fireflies. */
@@ -374,7 +404,7 @@ internal open class RoomPaint(val room: Room, val light: Daylight, p: Palette, v
 }
 
 /** Everything in a room that stays where it is. */
-internal open class Backdrop(room: Room, light: Daylight, p: Palette, weather: SpaceWeather) : RoomPaint(room, light, p, weather) {
+internal open class Backdrop(room: Room, light: Daylight, p: Palette, weather: SpaceWeather, decor: RoomDecor) : RoomPaint(room, light, p, weather, decor) {
     private val sunlight = wash(if (night) lilac else card, wall, -30f, 300f)
     private val floor = wash(if (candy) peach else wood, if (botanical) P.toast else butter, 288f, 490f)
     private val windowRadius = if (botanical) 98f else if (candy) 48f else 32f
@@ -473,7 +503,8 @@ internal open class Backdrop(room: Room, light: Daylight, p: Palette, weather: S
         box(-180f, 249f, 960f, 50f, 0f, if (botanical) wood else card, edge, w)
         for (i in -6..28) dash(i * 30f, 252f, i * 30f, 294f, fade(edge, 90), 2f)
         box(-180f, 291f, 960f, 250f, 0f, wood, shader = floor)
-        for (i in 0..5) {
+        // Further down than any room is tall, for the home screen's highest frames.
+        for (i in 0..7) {
             dash(-180f, 291f + i * 34f, 780f, 291f + i * 34f, fade(edge, 125), 2f)
             for (j in -2..5) {
                 val x = j * 163f + (i % 2) * 69f
@@ -482,6 +513,21 @@ internal open class Backdrop(room: Room, light: Daylight, p: Palette, weather: S
             }
         }
         window()
+        floorCover()
+    }
+
+    /** The rug, or the blanket on the lawn. */
+    fun floorCover() {
+        if (decor.rug != RugStyle.CLASSIC) {
+            rug(decor.rug)
+            return
+        }
+        if (yard) {
+            shape("M163,305 H440 L506,402 H90Z", fade(ink, 30))
+            shape("M159,300 H442 L502,396 H92Z", peach, edge, w)
+            for (i in 0..6) dash(151f - i * 8, 306f + i * 14, 448f + i * 8, 306f + i * 14, fade(card, 138), 7f)
+            return
+        }
         val rug =
             when (room) {
                 Room.bath -> sky
@@ -547,7 +593,8 @@ internal open class Backdrop(room: Room, light: Daylight, p: Palette, weather: S
             )
             if (i == 1) star(0f, 0f, .85f, P.marigold) else heart(0f, 0f, .89f, card)
         }
-        at(495f, 347f) {
+        // The ball rolls away when there is something else in its corner.
+        if (!taken) at(495f, 347f) {
             oval(0f, 0f, 28f, 28f, peach, edge, w)
             stroke("M-12,-24 Q-23,0 12,24 M10,-25 Q0,0 25,9", card, 6f)
         }
@@ -667,18 +714,9 @@ internal open class Backdrop(room: Room, light: Daylight, p: Palette, weather: S
             }
         }
         oval(300f, 354f, 241f, 58f, if (snowy) tint(lawn, P.denim, .16f) else fade(P.grass, 120))
-        shape("M163,305 H440 L506,402 H90Z", fade(ink, 30))
-        shape("M159,300 H442 L502,396 H92Z", peach, edge, w)
-        for (i in 0..6) dash(
-            151f - i * 8,
-            306f + i * 14,
-            448f + i * 8,
-            306f + i * 14,
-            fade(card, 138),
-            7f,
-        )
+        floorCover()
         when (weather) {
-            SpaceWeather.RAINY -> for (i in PUDDLES.indices step 3) puddle(PUDDLES[i], PUDDLES[i + 1], PUDDLES[i + 2])
+            SpaceWeather.RAINY -> for (i in PUDDLES.indices step 3) if (!taken || i != DRY) puddle(PUDDLES[i], PUDDLES[i + 1], PUDDLES[i + 2])
             SpaceWeather.SNOWY -> {
                 shape("M-180,431 Q-90,409 10,426 Q110,440 200,424 Q300,407 400,426 Q500,440 600,421 Q700,407 780,426 V560 H-180Z", fade(P.denim, 96))
                 shape("M-180,436 Q-90,414 10,431 Q110,445 200,429 Q300,412 400,431 Q500,445 600,426 Q700,412 780,431 V560 H-180Z", P.icing)
@@ -706,6 +744,8 @@ internal open class Backdrop(room: Room, light: Daylight, p: Palette, weather: S
             "V284 Q640,296 540,282 Q440,272 340,286 Q240,296 140,280 Q40,270 -60,284 Q-120,292 -180,282Z"
         /** The left one on the shelf over the bath. */
         const val BOTTLES = -4f
+        /** Nobody puts a beanbag into this one. */
+        const val DRY = 3
         /** Where the lawn holds water: two numbers for the middle, one for how far it reaches. */
         val PUDDLES = floatArrayOf(36f, 358f, 52f, 562f, 372f, 50f, 372f, 424f, 62f, 168f, 430f, 40f)
     }

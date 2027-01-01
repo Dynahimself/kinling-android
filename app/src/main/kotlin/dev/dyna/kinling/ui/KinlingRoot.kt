@@ -55,7 +55,8 @@ private const val LINGER = 10 * 60_000L
 fun KinlingRoot(store: KinlingStore, player: PcmPlayer, arcade: ArcadeHost, link: String? = null, consumed: () -> Unit = {}) {
     val context = LocalContext.current
     val sound: (Cue) -> Unit = { if (store.sound) player.play(it) }
-    LaunchedEffect(store.widget, store.theme, store.weather, store.session?.token) {
+    // Only what the home screen shows. Another room can be done up without bothering the launcher.
+    LaunchedEffect(store.widget, store.theme, store.weather, store.widget?.let { store.decor(it.room) }, store.widgetStyle, store.vibe, store.session?.token) {
         Widgets.publish(context, store)
     }
     LaunchedEffect(store.session?.token, store.alerts) { Widgets.schedule(context, store) }
@@ -170,7 +171,7 @@ internal fun Household(home: Family, silence: () -> Unit = {}, time: Daylight = 
             }
         }
         if (kid != null) key(kid.id) {
-            NurseryOverlay(home,kid,wide)
+            NurseryOverlay(home,kid,wide,time)
         } else if (home.panel == Panel.Coins) CoinJarSheet(home, wide)
     }
 }

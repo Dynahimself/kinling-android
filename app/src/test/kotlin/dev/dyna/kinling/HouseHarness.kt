@@ -61,7 +61,8 @@ abstract class HouseHarness : TidyLooper() {
 
     /** A family at home with the arcade next door. Sizes are in dp, and [text] is the phone's own text size. */
     internal fun house(width: Int = 390, height: Int = 844, theme: Theme = Theme.STORYBOOK, text: Float = 1f, coins: Int? = 120,
-        kid: KidSummary? = mochi, motion: Motion = Motion.STILL, time: Daylight = Daylight.Morning, block: Phone.() -> Unit) {
+        kid: KidSummary? = mochi, motion: Motion = Motion.STILL, time: Daylight = Daylight.Morning, server: String = "http://127.0.0.1:1",
+        block: Phone.() -> Unit) {
         val wide = Host.wide(width.toFloat(), height.toFloat())
         val density = context.resources.displayMetrics.density
         onPhone({
@@ -69,7 +70,7 @@ abstract class HouseHarness : TidyLooper() {
             val at = LocalContext.current
             val family = remember {
                 val store = KinlingStore(at)
-                store.signIn("http://127.0.0.1:1", session)
+                store.signIn(server, session)
                 store.cache(Nursery(listOfNotNull(kid), "Our Nursery", coins), kid?.id)
                 store.appearance(theme)
                 Family(store, session, scope, Catalog.bundled(at)) { heard += it }.also {

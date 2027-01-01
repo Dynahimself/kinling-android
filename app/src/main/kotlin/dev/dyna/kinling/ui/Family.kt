@@ -389,8 +389,19 @@ internal class Family(
         }
     }
 
-    /** A null request is the explicit hatch endpoint. No write is automatically repeated. */
-    fun care(request: Interaction?) = action {
+    /**
+     * Nobody writes on the fridge but a kid, so a quick note is a word with it. It usually does, in words of its own. When
+     * it didn't, its answer says so too, or a parent would wait for somebody who never heard a thing.
+     */
+    fun leaveNote(target: Parent, words: String) {
+        if (busy) return
+        navigate(Tab.Nursery)
+        care(Interaction(Action.chat, message = "Could you leave ${target.displayName} a note on the fridge from me? It should say: “$words”"),
+            ToolEffect("note", "No note for ${target.displayName} this time"))
+    }
+
+    /** A null request is the explicit hatch endpoint. No write is automatically repeated. [unless] a note was left, its words go with the answer. */
+    fun care(request: Interaction?, unless: ToolEffect? = null) = action {
         val id = selected?.id ?: return@action
         // Set before the game closes, or closing it would bank the round as well.
         val told = store.untold?.takeIf { request?.result != null }
@@ -438,7 +449,8 @@ internal class Family(
                 else bank(told)
             }
             detail = result.kid
-            speech = Speech(result.reply.text, result.reply.emote, result.toolEffects, result.journalEntry.id)
+            val missed = unless.takeIf { result.toolEffects.none { it.type == "fridge_note_left" } }
+            speech = Speech(result.reply.text, result.reply.emote, result.toolEffects + listOfNotNull(missed), result.journalEntry.id)
             celebration = result.stageUp
             revision++
             sound(if (result.stageUp != null) Cue.Giggle else if (result.kid.kid.isSleeping) Cue.Lullaby else Cue.Chime)
@@ -482,6 +494,6 @@ internal object Coins {
     }
 }
 
-internal enum class Panel { Food, Bath, Bedtime, Play, Cuddle, Egg, Clothes, Notes, Coins }
+internal enum class Panel { Food, Bath, Bedtime, Play, Cuddle, Egg, Clothes, Notes, Coins, Decor }
 internal data class Speech(val text: String, val emote: String, val effects: List<ToolEffect> = emptyList(), val entryId: String? = null)
 private fun JournalEntry.speech() = Speech(kidReply, emote, toolEffects, id)

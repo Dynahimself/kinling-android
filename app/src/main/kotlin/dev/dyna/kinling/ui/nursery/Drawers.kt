@@ -20,7 +20,7 @@ import dev.dyna.kinling.ui.theme.*
 import kotlinx.coroutines.delay
 
 @Composable
-internal fun NurseryOverlay(home: Family, kid: KidSummary,wide: Boolean) {
+internal fun NurseryOverlay(home: Family, kid: KidSummary,wide: Boolean,time: Daylight) {
     val panel=home.panel
     val game=home.game
     val up=home.celebration
@@ -52,6 +52,7 @@ internal fun NurseryOverlay(home: Family, kid: KidSummary,wide: Boolean) {
         panel==Panel.Notes -> Sheet("Fridge notes","note",wide,::close) { Notes(home,kid) }
         panel==Panel.Coins -> CoinJarSheet(home,wide)
         panel==Panel.Clothes -> Sheet("Wardrobe","crown",wide,::close) { Wardrobe(home,kid) }
+        panel==Panel.Decor -> Sheet("Decorate","decor",wide,::close) { Decorate(home,kid,time) }
         panel!=null -> {
             val (title,icon)=when(panel) {
                 Panel.Food -> "In the kitchen" to "feed"

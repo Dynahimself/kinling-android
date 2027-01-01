@@ -22,7 +22,7 @@ internal fun veil(color: Int, amount: Float) = fade(color, (amount * 255).toInt(
  * The sky, the wind and the weather. Where everything is follows from the time alone, so the same moment always looks
  * the same, and a frame has nothing to remember and nothing to allocate.
  */
-internal open class Outdoors(room: Room, light: Daylight, p: Palette, weather: SpaceWeather) : Backdrop(room, light, p, weather) {
+internal open class Outdoors(room: Room, light: Daylight, p: Palette, weather: SpaceWeather, decor: RoomDecor) : Backdrop(room, light, p, weather, decor) {
     protected var t = 0f
     private val nobody = RoomImpulse()
     protected var impulse = nobody
@@ -116,8 +116,9 @@ internal open class Outdoors(room: Room, light: Daylight, p: Palette, weather: S
         oval(0f, 11.5f, 1.8f, 3f, veil(P.crust, amount))
     }
 
-    protected fun petal(x: Float, y: Float, s: Float, angle: Float, flip: Float, hue: Int, amount: Float) =
-        at(x, y, s * flip, s, angle) { shape(PETAL, veil(blossoms[hue % 3], amount), veil(P.berry, amount * .34f), 1.3f) }
+    /** Far away its faint outline is thinner than a hair, and costs as much as the petal. */
+    protected fun petal(x: Float, y: Float, s: Float, angle: Float, flip: Float, hue: Int, amount: Float, far: Boolean = false) =
+        at(x, y, s * flip, s, angle) { shape(PETAL, veil(blossoms[hue % 3], amount), if (far) 0 else veil(P.berry, amount * .34f), 1.3f) }
 
     protected fun greenery(x: Float, y: Float, s: Float, angle: Float, flip: Float, hue: Int, amount: Float) =
         at(x, y, s * flip, s, angle) {
@@ -307,7 +308,7 @@ internal open class Outdoors(room: Room, light: Daylight, p: Palette, weather: S
             val py = y + u * h + 7 * sin(t * 1.7f + i)
             outside(px, py)
             petal(px, py, s * (.75f + .5f * a), i * 67f + t * (26 + 30 * e), cos(t * (1.1f + a) + i * 1.3f).let { if (abs(it) < .22f) .22f else it }, i,
-                min(1f, min(u, 1 - u) * 9))
+                min(1f, min(u, 1 - u) * 9), s < .6f)
         }
     }
 
@@ -404,7 +405,7 @@ internal open class Outdoors(room: Room, light: Daylight, p: Palette, weather: S
     }
 
     private fun ripples() {
-        for (i in 0 until PUDDLES.size / 3) for (k in 0..2) {
+        for (i in 0 until PUDDLES.size / 3) if (!taken || i * 3 != DRY) for (k in 0..2) {
             val beat = t * (.62f + .07f * i) + k * .333f + i * .21f
             val u = frac(beat)
             val turn = floor(beat)

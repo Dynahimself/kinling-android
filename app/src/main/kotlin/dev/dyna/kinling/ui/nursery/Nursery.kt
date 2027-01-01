@@ -15,10 +15,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -63,8 +65,8 @@ internal fun NurseryScreen(home: Family,kid: KidSummary,wide: Boolean,time: Dayl
                 Column(Modifier.weight(1f).verticalScroll(scroll).padding(vertical=7.dp),verticalArrangement=spacing) {
                     Header(home,kid)
                     // Whatever a tall phone has left once every button fits. Shorter ones scroll anyway.
-                    val controls = if(home.shortage!=null || kid.pressing!=null) 634.dp else 571.dp
-                    StageView(home,kid,(if(pinDock) height*.295f else maxOf(height*.25f,height-controls)).coerceIn(155.dp,325.dp),time,covered)
+                    val controls = if(home.shortage!=null || kid.pressing!=null) 648.dp else 585.dp
+                    StageView(home,kid,(if(pinDock) height*.295f-4.dp else maxOf(height*.25f,height-controls)).coerceIn(155.dp,325.dp),time,covered)
                     CareBody(home,kid,covered,pinDock)
                 }
                 if(pinDock) Box(Modifier.padding(vertical=5.dp)) { Dock(home) }
@@ -120,7 +122,7 @@ private fun Family.status() = when {
     }
 
 /** Each of them has a voice, and something to say for itself. */
-private val RoomProp.cue get() = when (this) {
+internal val RoomProp.cue get() = when (this) {
     RoomProp.WINDOW -> Cue.Breeze
     RoomProp.CLOCK -> Cue.Cuckoo
     RoomProp.BUNTING -> Cue.Star
@@ -128,6 +130,11 @@ private val RoomProp.cue get() = when (this) {
     RoomProp.DUCK -> Cue.Squeak
     RoomProp.TUB -> Cue.Bubbles
     RoomProp.TREE -> Cue.Rustle
+    RoomProp.NOOK -> Cue.Blip
+    RoomProp.EASEL -> Cue.Brush
+    RoomProp.TRAY -> Cue.Clink
+    RoomProp.BASKET -> Cue.Tumble
+    RoomProp.BEANBAG -> Cue.Pouf
 }
 
 private val RoomProp.word get() = when (this) {
@@ -138,6 +145,11 @@ private val RoomProp.word get() = when (this) {
     RoomProp.DUCK -> "Squeak!"
     RoomProp.TUB -> "Blub blub!"
     RoomProp.TREE -> "Rustle!"
+    RoomProp.NOOK -> "Blip blop!"
+    RoomProp.EASEL -> "Splish!"
+    RoomProp.TRAY -> "Clink!"
+    RoomProp.BASKET -> "Tumble!"
+    RoomProp.BEANBAG -> "Pouf!"
 }
 
 /** Where a finger is on the stage, in the room's own units. A keyboard or a screen reader never has one. */
@@ -163,6 +175,7 @@ private fun StageView(home: Family,kid: KidSummary,height: Dp,time: Daylight,cov
         }
     }
     val store = home.store
+    val decor = store.decor(current)
     val motion = LocalMotion.current
     val impulse = remember(current) { RoomImpulse() }
     val finger = remember { Finger() }
@@ -206,30 +219,30 @@ private fun StageView(home: Family,kid: KidSummary,height: Dp,time: Daylight,cov
     val held = pet || home.thinking || cared
     // Only a lively room has somebody walking about in it. In the others the kid stands still and looks at you.
     val hangout = if (motion==Motion.LIVELY) remember(kid.id,kid.species,kid.stage) {
-        Hangout(kid.species,kid.stage,kid.id.hashCode()).apply { mind(current,time,portrait,held) }
+        Hangout(kid.species,kid.stage,kid.id.hashCode()).apply { mind(current,time,portrait,held,decor.toy) }
     } else null
-    SideEffect { hangout?.mind(current,time,portrait,held) }
+    SideEffect { hangout?.mind(current,time,portrait,held,decor.toy) }
     Paper {
         BoxWithConstraints(Modifier.fillMaxWidth().height(height)) {
             // The click decides what it was for. All the finger does is say where.
-            Playroom(current,time,portrait,Modifier.fillMaxSize().pointerInput(current,hangout) {
+            Playroom(current,time,portrait,Modifier.fillMaxSize().pointerInput(current,hangout,decor.toy) {
                 awaitEachGesture {
                     val at = awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial).position
                     val w = size.width.toFloat()
                     val h = size.height.toFloat()
                     finger.x = RoomArt.across(at.x,w,h)
                     finger.y = RoomArt.down(at.y,w,h)
-                    finger.prop = if (hangout==null) RoomProp.at(current,finger.x,finger.y,RoomArt.kid(w,h))
+                    finger.prop = if (hangout==null) RoomProp.at(current,finger.x,finger.y,RoomArt.kid(w,h),toy=decor.toy)
                         else RoomProp.at(current,finger.x,finger.y,1f,RoomArt.across(hangout.middle,w,h),
                             RoomArt.across(hangout.middle+hangout.half,w,h)-RoomArt.across(hangout.middle,w,h),
-                            RoomArt.down(hangout.top,w,h),RoomArt.down(hangout.bottom,w,h))
+                            RoomArt.down(hangout.top,w,h),RoomArt.down(hangout.bottom,w,h),decor.toy)
                     finger.down = true
                     try {
                         do { val event = awaitPointerEvent(PointerEventPass.Final) } while (event.changes.any { it.pressed })
                     } finally { finger.down = false }
                 }
             }.semantics {
-                customActions = RoomProp.within(current).map { CustomAccessibilityAction(it.deed) { play(it); true } }
+                customActions = RoomProp.within(current,decor.toy).map { CustomAccessibilityAction(it.deed) { play(it); true } }
             }.clickable(role=Role.Button,onClickLabel="Pet ${kid.name}") {
                 val prop = finger.prop.takeIf { finger.down }
                 if (prop != null) play(prop,finger.x,finger.y)
@@ -238,14 +251,22 @@ private fun StageView(home: Family,kid: KidSummary,height: Dp,time: Daylight,cov
                     pats++
                     home.sound(if(pats%2==1) Cue.Chime else Cue.Giggle)
                 }
-            }, weather=store.weather,impulse=impulse,covered=covered,hangout=hangout)
+            }, weather=store.weather,impulse=impulse,covered=covered,hangout=hangout,decor=decor)
             val word = said
             Tag(word?.first ?: if(pet) "Hee hee!" else if(kid.isSleeping) "Asleep" else kid.mood.label(),
                 p.card,word?.second ?: if (kid.isSleeping) "moon" else "heart",Modifier.padding(10.dp))
             SmallPrint(home,kid,hangout,maxWidth-18.dp,Modifier.align(Alignment.BottomCenter).padding(horizontal=9.dp,vertical=6.dp))
-            Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(46.dp).clip(CircleShape).background(p.butter)
-                .clickable(enabled=!home.busy,role=Role.Button) { home.error=null; home.panel=Panel.Clothes }
-                .semantics { contentDescription="Wardrobe" },contentAlignment=Alignment.Center) { Doodle("crown") }
+            // On a low stage they shrink, or they would hide the clock and the lid of the kettle. A thumb still finds them.
+            val low=height<230.dp
+            Row(Modifier.align(Alignment.TopEnd).padding(if(low) 4.dp else 8.dp),horizontalArrangement=Arrangement.spacedBy(if(low) 0.dp else 6.dp)) {
+                for ((name,icon,drawer) in listOf(Triple("Decorate","decor",Panel.Decor),Triple("Wardrobe","crown",Panel.Clothes)))
+                    Box(Modifier.size(if(low) 44.dp else 46.dp).clip(CircleShape)
+                        .clickable(enabled=!home.busy,role=Role.Button) { home.error=null; home.panel=drawer }
+                        .semantics { contentDescription=name }.padding(if(low) 3.dp else 0.dp)
+                        .background(if(drawer==Panel.Decor) p.sky else p.butter,CircleShape),contentAlignment=Alignment.Center) {
+                        Doodle(icon,Modifier.size(if(low) 26.dp else 30.dp))
+                    }
+            }
         }
         RoomStrip(home,current,::say)
     }
@@ -415,9 +436,11 @@ private fun NeedsStrip(needs: Needs) {
     }
 }
 
+/** How the kid has grown, and who else has been here. Whoever is here right now comes before whoever was here last. */
 @Composable
 private fun FamilyLine(home: Family,kid: KidSummary) {
-    val other=home.detail?.coParents?.maxByOrNull { it.lastInteractionAt.orEmpty() }
+    val live=home.connection==Connection.Live
+    val other=home.detail?.coParents?.maxWithOrNull(compareBy({ live && it.parentId in home.online },{ it.lastInteractionAt.orEmpty() }))
     val p=palette
     val latest=other?.lastInteractionAt ?: kid.lastInteractionAt
     var now by remember { mutableStateOf(Instant.now()) }
@@ -430,13 +453,57 @@ private fun FamilyLine(home: Family,kid: KidSummary) {
             }
         }
     }
-    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        Tag("${kid.stage.label()} · ${kid.growthXp} XP",p.butter,"star")
-        if (other?.lastActionSummary != null) {
-            Avatar(other.color,other.badge,28)
-            Text("${other.displayName} ${other.lastActionSummary.replaceFirstChar { it.lowercase() }} ${ago(latest,now).replace(' ', '\u00a0')}",
-                style=type.labelSmall,modifier=Modifier.weight(1f))
-        } else if (kid.lastParentName!=null) Text("With ${kid.lastParentName} ${ago(latest,now)}",style=type.labelSmall)
+    val grown="${kid.stage.label()} · ${kid.growthXp} XP"
+    if(other==null) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        Tag(grown,p.butter,"star")
+        if(kid.lastParentName!=null) Text("With ${kid.lastParentName} ${ago(latest,now)}",style=type.labelSmall)
+    } else BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val large=LocalDensity.current.fontScale
+        val news: @Composable (Modifier)->Unit = { CoParentChip(home,other,live && other.parentId in home.online,now,it) }
+        // Side by side for as long as what the other one did still has room for a few words.
+        if(maxWidth<345.dp*large) Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
+            Tag(grown,p.butter,"star")
+            news(Modifier.fillMaxWidth())
+        } else Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            Tag(grown,p.butter,"star")
+            news(Modifier.weight(1f))
+        }
+    }
+}
+
+/** Another parent in one line, or two: whether they're here, what they last did, and the way to the fridge. */
+@Composable
+private fun CoParentChip(home: Family,other: CoParent,here: Boolean,now: Instant,modifier: Modifier) {
+    val p=palette
+    val did=other.lastActionSummary
+    val time=ago(other.lastInteractionAt,now).replace(' ','\u00a0')
+    val shape=RoundedCornerShape(19.dp)
+    Row(modifier.clip(shape).background(p.card).border(p.borderWidth,p.edge,shape)
+        .clickable(role=Role.Button,onClickLabel="Open fridge notes") { home.error=null; home.panel=Panel.Notes }
+        .semantics(mergeDescendants=true) {}.heightIn(min=44.dp).padding(start=5.dp,end=9.dp,top=2.dp,bottom=2.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+        Avatar(other.color,other.badge,29)
+        Box(Modifier.weight(1f)) {
+            Column {
+                Row(Modifier.padding(end=21.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    Text(other.displayName,Modifier.weight(1f,false),style=type.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    if(here) OnlineBadge()
+                }
+                // The whole width, so most of what somebody does fits on one line.
+                Text(if(did==null) "No visits yet" else "$did $time".trim(),style=type.labelSmall,color=p.legible(p.quiet,p.card))
+            }
+            Doodle("note",Modifier.size(17.dp).align(Alignment.TopEnd))
+        }
+    }
+}
+
+/** A light in the window across the street. */
+@Composable
+internal fun OnlineBadge() {
+    val p=palette
+    Row(Modifier.background(p.sage,CircleShape).padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+        Box(Modifier.size(7.dp).background(p.legible(p.primary,p.sage),CircleShape))
+        Text("Online",style=type.labelSmall,color=p.legible(p.ink,p.sage),maxLines=1)
     }
 }
 

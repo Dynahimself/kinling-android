@@ -9,8 +9,10 @@ import androidx.work.*
 import dev.dyna.kinling.*
 import dev.dyna.kinling.R
 import dev.dyna.kinling.art.Daylight
+import dev.dyna.kinling.art.RoomDecor
 import dev.dyna.kinling.art.SpaceWeather
 import dev.dyna.kinling.data.KinlingStore
+import dev.dyna.kinling.data.ParentVibe
 import dev.dyna.kinling.net.*
 import dev.dyna.kinling.notify.CareNotifier
 import java.util.concurrent.TimeUnit
@@ -113,9 +115,10 @@ internal object Widgets {
     }
 
     /** Everything that changes the picture or its tap target. */
-    private data class Face(val kid:WidgetSnapshot?,val theme:Theme,val light:Daylight,val weather:SpaceWeather) {
+    private data class Face(val kid:WidgetSnapshot?,val theme:Theme,val light:Daylight,val weather:SpaceWeather,val decor:RoomDecor,
+        val style:WidgetStyle,val vibe:ParentVibe) {
         // Only a digest outlives the process, so signing out leaves no family details behind.
-        val digest get()="${theme.name} ${light.name} ${weather.name} ${kid?.json()?.toString().hashCode()}"
+        val digest get()="${theme.name} ${light.name} ${weather.name} ${decor.code} ${style.name} ${vibe.name} ${kid?.json()?.toString().hashCode()}"
     }
 
     private fun face(store:KinlingStore): Face {
@@ -123,7 +126,9 @@ internal object Widgets {
         val kid=store.widget?.takeIf { store.session!=null }
             ?.copy(updatedAt="",householdCoins=null,careAlerts=emptyList(),speciesProfile=null)
         // The empty nest has no time of day, so a signed-out launcher is drawn once and left alone.
-        return Face(kid,store.theme,if(kid==null) Daylight.Morning else Daylight.at(),store.weather)
+        // The Living Room has no place for a parent's badge and an empty nest has no parent, so there it's no new picture either.
+        return Face(kid,store.theme,if(kid==null) Daylight.Morning else Daylight.at(),store.weather,store.decor(kid?.room ?: Room.nursery),
+            store.widgetStyle,if(kid==null || store.widgetStyle==WidgetStyle.LIVING_ROOM) ParentVibe.NONE else store.vibe)
     }
 
     /** Draw and send only when the picture differs from what the launcher already shows, or on [force]. */
@@ -146,16 +151,20 @@ internal object Widgets {
         }
     }
 
+    /** Stay below the RemoteViews binder budget even on very dense displays. Rounded down, or two halves of a pixel would go over it again. */
+    internal fun pixels(width:Int,height:Int,density:Float):Pair<Int,Int> {
+        val scale=min(density.coerceAtLeast(1.5f),sqrt(210000f/(width*height)))
+        return (width*scale).toInt() to (height*scale).toInt()
+    }
+
     private suspend fun send(context:Context,manager:AppWidgetManager,id:Int,store:KinlingStore,face:Face): Boolean {
         val kid=face.kid
         val options=manager.getAppWidgetOptions(id)
         val width=options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,150).coerceIn(100,620)
         val height=options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,150).coerceIn(100,420)
-        // Stay below the RemoteViews binder budget even on very dense displays.
-        val density=context.resources.displayMetrics.density
-        val scale=min(density.coerceAtLeast(1.5f),sqrt(210000f/(width*height)))
+        val (across,down)=pixels(width,height,context.resources.displayMetrics.density)
         val bitmap=withContext(Dispatchers.Default) {
-            WidgetRenderer.render(context,kid,face.theme,(width*scale).roundToInt(),(height*scale).roundToInt(),face.light,face.weather)
+            WidgetRenderer.render(context,kid,face.theme,across,down,face.light,face.weather,face.decor,face.style,face.vibe)
         }
         if(face(store)!=face) return false
         val views=RemoteViews(context.packageName,R.layout.kinling_widget).apply {

@@ -7,7 +7,7 @@ import dev.dyna.kinling.ui.theme.Pigment as P
 import kotlin.math.*
 
 /** Everything in a room that moves: by itself, with the wind, or because somebody touched it. */
-internal class RoomLife(room: Room, light: Daylight, p: Palette, weather: SpaceWeather) : Outdoors(room, light, p, weather) {
+internal class RoomLife(room: Room, light: Daylight, p: Palette, weather: SpaceWeather, decor: RoomDecor = RoomDecor.classic(room)) : Outdoors(room, light, p, weather, decor) {
     private val cloth = Path()
     private val fold = Path()
     private val warmth = pool(P.lemon, 150, 60f)
@@ -34,6 +34,26 @@ internal class RoomLife(room: Room, light: Daylight, p: Palette, weather: SpaceW
     private val snowcap = tint(P.icing, P.denim, .06f)
     private val bark = if (blossom) tint(P.berry, P.pink, .34f) else P.moss
 
+    /** The lights that came with the room, in the place they were made for. Any others hang over the window. */
+    private val own = decor.lamp == RoomDecor.classic(room).lamp
+    private val lamps = Array(LAMPS) { Cutout(-22f, -2f, 22f, 48f) }
+    private val pieces = Array(PIECES) { Cutout(-72f, -98f, 76f, 12f) }
+    /** Whether the cutouts below are as large as this canvas wants them. */
+    var handy = false
+
+    /** Once per size, together with the walls. */
+    fun cut(scale: Float) {
+        if (!own && decor.lamp != LampStyle.FAIRY_LIGHTS) for (i in lamps.indices) {
+            shining()
+            lamps[i].cut(this, scale) { lampBody(decor.lamp, i, lit) }
+        }
+        if (taken) for (i in pieces.indices) {
+            inside(CORNER_X, 350f)
+            pieces[i].cut(this, scale) { toyPiece(decor.toy, i) }
+        }
+        shining()
+    }
+
     fun front() {
         when (room) {
             Room.nursery -> nursery()
@@ -59,8 +79,200 @@ internal class RoomLife(room: Room, light: Daylight, p: Palette, weather: SpaceW
             shining()
             shine(x, 206f - i % 2 * 5, .34f * (.35f + .65f * abs(sin(t * 1.3f + i * 1.9f))), veil(P.icing, .95f))
         }
+        if (!own) {
+            // Pinned up over the window: at both ends, and once in the middle.
+            val many = if (decor.lamp == LampStyle.FAIRY_LIGHTS) 7 else 3
+            swag(114f, 10f, 300f, 20f, 21f, many)
+            swag(300f, 20f, 486f, 10f, 21f, many)
+            if (decor.lamp != LampStyle.FAIRY_LIGHTS) inside(300f, 20f)
+            bloom(300f, 20f, .62f, butter)
+            shining()
+        }
         gusts()
     }
+
+    // -- What the family put up ---------------------------------------------------------------
+
+    /** A string from one pin to another with [many] lights on it, hanging through by [deep]. The wind has its way with it. */
+    private fun swag(x: Float, y: Float, xx: Float, yy: Float, deep: Float, many: Int) {
+        val style = decor.lamp
+        val shock = if (yard) impulse.energy(RoomProp.TREE) else 0f
+        val age = impulse.age(RoomProp.TREE)
+        val midX = (x + xx) / 2
+        val midY = (y + yy) / 2 + deep * 2 + 2.4f * sin(t * .8f + x) + shock * 8f * sin(age * 13f)
+        if (lit) shining() else if (yard) outside(midX, y) else inside(midX, y)
+        cloth.rewind()
+        cloth.moveTo(x, y)
+        cloth.quadTo(midX, midY, xx, yy)
+        shape(cloth, 0, fade(ink, 190), if (yard) 2.4f else 2f)
+        oval(x, y, 4f, 4f, P.caramel, edge, 1.6f)
+        oval(xx, yy, 4f, 4f, P.caramel, edge, 1.6f)
+        // All of the glow first, or each of them would fog up the one before it.
+        for (pass in (if (lit) 0 else 1)..1) for (i in 0 until many) {
+            val k = (i + .5f) / many
+            val u = 1 - k
+            val px = x * u * u + 2 * midX * u * k + xx * k * k
+            val py = y * u * u + 2 * midY * u * k + yy * k * k
+            // Neighbours never breathe together.
+            val beat = .5f + .5f * sin(t * 1.25f + i * 1.9f + x * .01f)
+            val size = if (yard) 1f else .84f
+            at(px, py, size, angle = -8f * (wind(px) - .35f) - 4f * sin(t * 1.55f + i * 1.1f) - 24f * shock * sin(age * 8f + i * .7f)) {
+                if (pass == 0) lamp(0f, lampHeart(style), (if (style == LampStyle.FAIRY_LIGHTS) .5f else .94f) + .1f * beat + .25f * shock, .66f + .3f * beat)
+                else if (style == LampStyle.FAIRY_LIGHTS) bulb(i, beat)
+                else {
+                    val kind = i % LAMPS
+                    if (!handy || !lamps[kind].put(c)) lampBody(style, kind, lit)
+                    if (lit) kindle(style, i, beat)
+                }
+            }
+        }
+        shining()
+    }
+
+    /** A rug by itself, with nobody on it. */
+    fun showRug() {
+        onShow = true
+        now(0f, null)
+        floorCover()
+    }
+
+    /** A few lamps on a short string around the origin, all of them on. */
+    fun showLamps() {
+        onShow = true
+        now(.6f, null)
+        swag(-76f, -26f, 76f, -26f, 14f, if (decor.lamp == LampStyle.FAIRY_LIGHTS) 7 else 3)
+    }
+
+    /** What would stand in the corner, or the empty place for it. */
+    fun showToy() {
+        onShow = true
+        now(1.2f, null)
+        if (taken) corner()
+        else at(CORNER_X, CORNER_Y - 30f) {
+            for (i in 0..11) arc(0f, 0f, 50f, 27f, i * 30f, 15f, fade(edge, 200), 3.4f)
+            shine(-15f, -5f, .8f, P.marigold)
+            shine(15f, 3f, 1.15f, P.marigold)
+            shine(-3f, 10f, .6f, P.marigold)
+        }
+    }
+
+    private fun bulb(i: Int, beat: Float) {
+        dash(0f, 0f, 0f, 3f, ink, 3.6f)
+        oval(0f, 8.4f, 4.8f, 6.2f, if (lit) bulbs[i % 3] else tint(bulbs[i % 3], card, .2f), fade(edge, if (lit) 130 else 220), 1.3f)
+        oval(-1.2f, 6.6f, 1.6f, 2.2f, veil(P.icing, if (lit) .6f + .4f * beat else .85f))
+    }
+
+    /** The part of a lamp that is alive. */
+    private fun kindle(style: LampStyle, i: Int, beat: Float) {
+        if (style != LampStyle.COZY_CANDLES) {
+            // Paper and stars glow from within.
+            oval(0f, 20f, 7f, 7.6f, veil(P.icing, if (style == LampStyle.STAR_GARLAND) .16f + .2f * beat else .5f + .4f * beat))
+            return
+        }
+        val flicker = .11f * sin(t * 11f + i * 3f) + .07f * sin(t * 17.3f + i * 5f)
+        at(0f, 27.5f, 1f - flicker * .4f, 1f + flicker, angle = 6f * sin(t * 2.3f + i)) {
+            oval(0f, -4.6f, 3.4f, 5.8f, P.marigold, P.apricot, 1f)
+            oval(0f, -3.2f, 1.7f, 3.2f, P.lemon)
+        }
+    }
+
+    private fun piece(part: Int) {
+        if (!handy || !pieces[part].put(c)) toyPiece(decor.toy, part)
+    }
+
+    /** What the family put in the corner. It stands nearest to whoever looks in, so it is painted after the kid. */
+    fun corner() {
+        val prop = decor.toy.prop ?: return
+        val joy = impulse.energy(prop)
+        val age = impulse.age(prop)
+        // One hop, a smaller one, and it stands again.
+        val hop = abs(sin(age * 7.4f)) * joy
+        inside(CORNER_X, 350f)
+        at(CORNER_X, CORNER_Y) {
+            oval(1f, 0f, 62f, 8.5f, fade(ink, 44))
+            when (decor.toy) {
+                RoomToy.CLASSIC -> Unit
+                RoomToy.GAME_NOOK -> nook(joy, age, hop)
+                RoomToy.ART_EASEL -> {
+                    at(0f, 0f, angle = 2.6f * joy * sin(age * 13f)) {
+                        piece(0)
+                        at(0f, -78f, angle = 5f * joy * sin(age * 11f)) { at(0f, 78f) { piece(1) } }
+                    }
+                    at(47f, 0f, angle = 11f * joy * sin(age * 16f)) { at(-47f, 0f) { piece(2) } }
+                    // The paint is still wet.
+                    val u = frac(t / 4.3f) * 3f
+                    shining()
+                    if (u < 1f) shine(18f, -62f, .46f * sin(u * PI.toFloat()))
+                }
+                RoomToy.SNACK_TRAY -> {
+                    piece(0)
+                    at(40f, -13f * hop, angle = 7f * joy * sin(age * 12f)) { at(-40f, 0f) { piece(2) } }
+                    at(5f, -38f - 9f * hop, angle = 9f * joy * sin(age * 14f)) { at(-5f, 38f) { piece(1) } }
+                    for (i in 0..1) whiff(5f, -60f - 9f * hop, .46f + .24f * joy, frac(t * .2f + i * .5f), i * .4f, -.16f + .2f * (wind(CORNER_X) - .4f))
+                }
+                RoomToy.TOY_BASKET -> {
+                    val peek = .5f + .5f * sin(t * .9f)
+                    at(0f, 0f, 1f + .03f * joy * sin(age * 19f), 1f - .05f * joy * sin(age * 19f)) {
+                        piece(0)
+                        at(0f, 1f - 22f * hop, angle = 5f * joy * sin(age * 9f)) { piece(1) }
+                        at(37f, -43f - 6f * peek - 15f * abs(sin(age * 8.6f + .7f)) * joy, angle = 5f * sin(t * 1.3f) + 12f * joy * sin(age * 12f)) {
+                            stowaway(t % 4.7f in 4.3f..4.45f || joy > .25f)
+                        }
+                        piece(2)
+                    }
+                }
+                RoomToy.BEANBAG -> {
+                    // Somebody has just got up, or is about to drop into it.
+                    val flat = 1f - .2f * joy * cos(age * 10f) + .007f * sin(t * 1.1f)
+                    at(0f, 0f, 1f + (1f - flat) * .55f, flat) { piece(0) }
+                    at(0f, -19f * hop, angle = 6f * joy * sin(age * 9f)) { piece(1) }
+                }
+            }
+            shining()
+        }
+        when (decor.toy) {
+            RoomToy.SNACK_TRAY -> bursts(prop, 4, 1.2f, .3f) { i, k, _, _ -> whiff(CORNER_X + 5f + (i - 1.5f) * 9f, CORNER_Y - 62f, .8f + .1f * i, k, i * .37f, (i - 1.5f) * .4f) }
+            RoomToy.ART_EASEL -> splatter(prop)
+            else -> Unit
+        }
+        sparkles(prop, if (decor.toy == RoomToy.SNACK_TRAY) 5 else 9)
+    }
+
+    /** The screen is a lamp of its own, and somebody small marches across it until the end of time. */
+    private fun nook(joy: Float, age: Float, hop: Float) {
+        val tilt = 2.2f * joy * sin(age * 15f)
+        at(-31f, 0f, angle = tilt) { at(31f, 0f) { piece(0) } }
+        at(0f, -12f * hop, angle = 6f * joy * sin(age * 12f)) { piece(1) }
+        at(-31f, 0f, angle = tilt) {
+            shining()
+            val flash = joy * abs(sin(age * 9f))
+            box(-16.5f, -62.5f, 33f, 23f, 3.5f, tint(tint(P.twilight, P.denim, .34f), P.icing, flash * .6f))
+            if (lit) lamp(0f, -51f, .62f + .06f * sin(t * 2.1f), .34f + .3f * flash)
+            val step = (t * 2.4f).toInt()
+            val x = -14f + abs(step % 12 - 6) * 2.7f
+            for (i in PIXELS.indices step 2) {
+                spot[i] = x + PIXELS[i] * 2.3f
+                spot[i + 1] = -57f + PIXELS[i + 1] * 2.3f + step % 2
+            }
+            dots(spot, PIXELS.size / 2, if (flash > .3f) P.coral else P.lime, 2.3f)
+            box(-7f + 7f * sin(t * 1.3f), -43.6f, 12f, 2.2f, 1f, P.lemon)
+            // Lights that run around the sign.
+            for (i in 0..2) oval(-15f + i * 15f, -86f, 2.3f, 2.3f, if ((step + i) % 3 == 0) P.icing else P.marigold, edge, 1.1f)
+        }
+        inside(CORNER_X, 350f)
+    }
+
+    /** A few drops that got away. */
+    private fun splatter(prop: RoomProp) = bursts(prop, 9, .9f, .1f) { i, k, x, y ->
+        val turn = i * .7f - 3.4f
+        val far = (34f + 40f * frac(i * .618034f)) * k.pow(.7f)
+        val color = when (i % 4) { 0 -> P.coral; 1 -> P.marigold; 2 -> P.denim; else -> P.grass }
+        shining()
+        val r = (5f - 2.4f * k) * min(1f, (1 - k) * 4) * min(1f, k * 12)
+        oval(x + cos(turn) * far, y + sin(turn) * far + 70f * k * k, r, r * 1.15f, color, fade(P.icing, 170), 1.2f)
+    }
+
+    private val spot = FloatArray(PIXELS.size)
 
     private fun sunbeams() {
         if (!sunny) return
@@ -223,6 +435,13 @@ internal class RoomLife(room: Room, light: Daylight, p: Palette, weather: SpaceW
         }
     }
 
+    /** One strand of it, for a small cup in front of a dark floor. */
+    private fun whiff(x: Float, y: Float, s: Float, u: Float, seed: Float, lean: Float) =
+        at(x + lean * u * 26f, y - u * 38f * s, s * (.72f + .5f * u)) {
+            shining()
+            swoosh(12, 3.6f + 4f * u, veil(P.icing, min(1f, u * 7f) * min(1f, (1 - u) * 1.7f)), shader = vapour) { k -> wisp(k, seed, lean, 0f) }
+        }
+
     private fun wisp(k: Float, seed: Float, lean: Float, off: Float) {
         penX = sin(k * 6.4f - t * 1.9f + seed * TAU) * (1.5f + 12f * k) + lean * 20f * k * k + off
         penY = -76f * k + off
@@ -304,7 +523,7 @@ internal class RoomLife(room: Room, light: Daylight, p: Palette, weather: SpaceW
             star(111f, 158f, 1.65f, P.lemon, 13f + 2f * sin(t * .8f), edge)
         }
         plant(44f, 182f, .83f)
-        plant(585f, 340f, 1.22f)
+        plant(if (taken) 604f else 585f, 340f, 1.22f)
         motes()
         sparkles(RoomProp.BUNTING, 12)
         sparkles(RoomProp.CLOCK, 8)
@@ -335,7 +554,7 @@ internal class RoomLife(room: Room, light: Daylight, p: Palette, weather: SpaceW
                 shine(0f, 11f, .51f)
             }
         }
-        if (!lit) return
+        if (!lit || !own) return
         shining()
         for (i in 1..6) {
             val k = i / 7f - .03f
@@ -391,15 +610,17 @@ internal class RoomLife(room: Room, light: Daylight, p: Palette, weather: SpaceW
 
     private fun kitchen() {
         window()
-        if (lit) {
-            shining()
-            for (side in 0..1) {
-                // Under each shelf, over the fruit and the teapot.
-                val x = if (side == 0) 76f else 524f
-                val breath = .8f + .2f * sin(t * .8f + side * 1.7f)
-                box(x - 48f, 81f, 96f, 5f, 2.5f, butter)
-                at(x, 86f, 1.85f + .12f * breath, 1.25f) { oval(0f, 0f, 60f, 60f, veil(P.icing, breath), shader = warmth) }
+        if (own) for (side in -1..1 step 2) {
+            // Under each shelf, over the fruit and the teapot, and as far along it as a wide window shows.
+            val x = 300f + side * 224f
+            if (lit) {
+                // What all of them together do for the wall.
+                val breath = .8f + .2f * sin(t * .8f + side * .85f)
+                shining()
+                at(x, 88f, 1.85f + .12f * breath, 1.1f) { oval(0f, 0f, 60f, 60f, veil(P.icing, .7f * breath), shader = warmth) }
             }
+            swag(x - 48f, 82f, x + 48f, 82f, 5f, 5)
+            swag(x - 48f + side * 96f, 82f, x + 48f + side * 96f, 82f, 5f, 5)
         }
         glints()
         kettle()
@@ -470,8 +691,9 @@ internal class RoomLife(room: Room, light: Daylight, p: Palette, weather: SpaceW
             val x = if (i < 2) 190f - i * 38f else 412f + (i - 2) * 82f
             steam(x, 200f - i % 2 * 6, .92f + i % 3 * .2f, frac(t * .135f + i * .381f), i * .31f, lean)
         }
-        if (lit) for (i in 0..2) candle(BOTTLES + i * 42 + 15f, 48f, .84f + i % 2 * .26f, i * 1.7f)
-        plant(509f, 344f, .8f)
+        if (lit && own) for (i in 0..2) candle(BOTTLES + i * 42 + 15f, 48f, .84f + i % 2 * .26f, i * 1.7f)
+        // It stands where the toy would.
+        if (!taken) plant(509f, 344f, .8f)
         for (i in 0..12) {
             val a = frac(i * .618034f + .07f)
             val life = frac(i * .7549f + t * (.075f + .035f * frac(i * .414f)))
@@ -622,7 +844,8 @@ internal class RoomLife(room: Room, light: Daylight, p: Palette, weather: SpaceW
         meadow()
         canopy(-1f)
         canopy(1f)
-        if (lit) lanterns()
+        if (!own) swag(96f, 56f, 504f, 56f, 62f, if (decor.lamp == LampStyle.FAIRY_LIGHTS) 13 else if (decor.lamp == LampStyle.STAR_GARLAND) 7 else 5)
+        else if (lit) lanterns()
         if (!late) butterfly()
         weatherInTheYard()
         if (late) {
@@ -638,6 +861,8 @@ internal class RoomLife(room: Room, light: Daylight, p: Palette, weather: SpaceW
             val y = 258f + i * 67 % 198
             // Not behind the kid, and not through the blanket, which gets wider towards the front.
             if (y <= 408 && x in min(135f, 150f - (y - 300f) * .7f)..max(470f, 452f + (y - 300f) * .63f) || snowy && i % 2 == 1) continue
+            // Nor behind something that is taller than it.
+            if (taken && abs(x - CORNER_X) < 56 && y in 320f..405f) continue
             val b = wind(x)
             // The wave rolls across the yard, and a stem bends from its foot.
             val bend = 19f * (b - .3f) + 5f * sin(t * 1.8f - x * .016f)
@@ -781,6 +1006,8 @@ internal class RoomLife(room: Room, light: Daylight, p: Palette, weather: SpaceW
 
     private companion object {
         const val DUCK_X = 96f
+        /** Whoever lives in the little arcade, pixel by pixel. */
+        val PIXELS = floatArrayOf(1f, 0f, 4f, 0f, 1f, 1f, 2f, 1f, 3f, 1f, 4f, 1f, 0f, 2f, 2f, 2f, 3f, 2f, 5f, 2f, 0f, 3f, 1f, 3f, 2f, 3f, 3f, 3f, 4f, 3f, 5f, 3f, 1f, 4f, 4f, 4f)
         const val SPOUT = "M526,134 Q589,103 566,151 Q556,165 536,148 M475,129 L445,108 L472,153"
         const val POP = "M0,-12 V-18 M0,12 V18 M12,0 H18 M-12,0 H-18 M8.5,-8.5 L12.7,-12.7 M-8.5,-8.5 L-12.7,-12.7 M8.5,8.5 L12.7,12.7 M-8.5,8.5 L-12.7,12.7"
         const val TUFT = "M0,1 Q-3,-11 -10,-17 M0,1 Q-1,-13 1,-23 M0,1 Q4,-9 11,-15"

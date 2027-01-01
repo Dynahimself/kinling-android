@@ -28,6 +28,11 @@ enum class Cue {
     Kettle,
     Squeak,
     Bubbles,
+    // And what stands in the corner.
+    Blip,
+    Brush,
+    Clink,
+    Pouf,
 }
 
 /** The rung for a [streak], counting from one. It stays on top once it gets there. */
@@ -75,6 +80,10 @@ object CozySynth {
                 Cue.Kettle -> .8
                 Cue.Squeak -> .38
                 Cue.Bubbles -> .62
+                Cue.Blip -> .46
+                Cue.Brush -> .52
+                Cue.Clink -> .66
+                Cue.Pouf -> .42
                 else -> .5
             }
         val frames = (rate * seconds).toInt()
@@ -161,6 +170,25 @@ object CozySynth {
                             if (u > 0) sum += (.72 - n * .07) * sin(2 * PI * ((330 + n * 74) * u + 1500 * u * u)) * exp(-25 * u) * min(1.0, u / .005)
                         }
                         sum
+                    }
+                    Cue.Blip -> {
+                        // Three steps up, as rounded as a square wave can be.
+                        val n = min(3, (t / .085).toInt())
+                        val a = phase * (523.25 * doubleArrayOf(1.0, 1.25, 1.5, 2.0)[n])
+                        (sin(a) + .3 * sin(3 * a) + .12 * sin(5 * a)) * .5 * exp(-7 * max(0.0, t - .255))
+                    }
+                    Cue.Brush -> {
+                        // Two strokes over rough paper, and a drop of water.
+                        val u = (t % .2) / .2
+                        soft += (hush(i) - soft) * (.3 + .2 * u)
+                        (if (t < .4) soft * 1.3 * sin(PI * u).pow(2) else 0.0) + .34 * bell(t - .3, 1174.66, 12.0)
+                    }
+                    Cue.Clink ->
+                        .5 * bell(t, 1864.66, 13.0) + .42 * bell(t - .13, 2217.46, 12.0) + .32 * bell(t - .26, 1864.66, 10.0) + .16 * wood(t, 820.0)
+                    Cue.Pouf -> {
+                        // Air leaves a very soft thing.
+                        soft += (hush(i) - soft) * (.05 + .1 * exp(-9 * t))
+                        soft * 2.6 * exp(-7 * t) + .8 * sin(phase * (150 - 130 * t)) * exp(-15 * t)
                     }
                     else -> {
                         val pitch = ladder[cue.ordinal - Cue.Combo1.ordinal]

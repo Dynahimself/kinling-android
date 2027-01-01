@@ -178,6 +178,36 @@ internal fun Sketch.doodle(tag: String?) {
             shape("M-15,10 Q-26,2 -15,-6 Q-9,-20 5,-9 Q18,-11 17,0 Q26,13 -15,10Z",card,rim,2.5f)
             heart(0f,2f,.52f,P.pink)
         }
+        "decor" -> {
+            // A paint roller, and the colour it has just been through.
+            stroke("M17,-13 H21 V-1 H2 V6",rim,3.2f)
+            box(-19f,-20f,36f,14f,5f,rose,rim,2.6f)
+            stroke("M-13,-15 H7",P.icing,2.6f)
+            box(-2.5f,5f,9f,17f,4f,P.caramel,rim,2.4f)
+            shape("M-18,-3 H-6 V7 Q-9,11 -12,7 V10 Q-15,15 -18,10Z",P.coral,rim,1.8f)
+        }
+        "rug" -> {
+            for(i in -3..3) for(side in -1..1 step 2) dash(side*19f,i*3.6f,side*23.5f,i*3.9f,rim,2.2f)
+            box(-19f,-14f,38f,28f,5f,butter,rim,2.6f)
+            box(-13.5f,-9f,27f,18f,3f,rose,fade(rim,150),1.5f)
+            star(0f,0f,.5f,P.lemon)
+        }
+        "lantern" -> {
+            dash(0f,-22f,0f,-15f,rim,2.6f)
+            shape("M-12,-11 H12 Q21,1 12,13 H-12 Q-21,1 -12,-11Z",P.lemon,rim,2.6f)
+            stroke("M-5,-10 Q-10,1 -5,12 M5,-10 Q10,1 5,12",P.marigold,2f)
+            box(-9f,-16f,18f,6f,2f,P.coral,rim,2.2f)
+            box(-8f,12f,16f,5f,2f,P.coral,rim,2.2f)
+            dash(0f,17f,0f,23f,P.coral,3f)
+        }
+        "gamepad" -> {
+            shape("M-11,-10 H11 C22,-10 24,13 16,14 C11,14 10,7 5,7 H-5 C-10,7 -11,14 -16,14 C-24,13 -22,-10 -11,-10Z",lilac,rim,2.6f)
+            dash(-11f,-5f,-11f,4f,rim,3f)
+            dash(-15.5f,-.5f,-6.5f,-.5f,rim,3f)
+            oval(9f,-3.5f,2.7f,2.7f,P.coral,rim,1.2f)
+            oval(14f,1.5f,2.7f,2.7f,P.lemon,rim,1.2f)
+        }
+        "blank" -> for(i in 0..7) arc(0f,0f,15f,15f,i*45f,24f,rim,2.8f)
         "breezy" -> {
             for(wide in 0..1) {
                 val color=if(wide==0) rim else if(p.isDark) P.dew else sky

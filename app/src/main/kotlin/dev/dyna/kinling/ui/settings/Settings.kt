@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.*
@@ -16,6 +17,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.dyna.kinling.art.*
 import dev.dyna.kinling.audio.Cue
+import dev.dyna.kinling.data.ParentVibe
 import dev.dyna.kinling.net.*
 import dev.dyna.kinling.ui.*
 import dev.dyna.kinling.ui.connect.*
@@ -168,10 +170,38 @@ private fun HouseSettings(home:Family,wide:Boolean,silence:()->Unit,time:Dayligh
             Paper(color=p.sky) {
                 Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Text("Home screen widget",style=type.titleLarge)
-                    val preview=remember(store.widget,store.theme,store.weather,time) {
-                        WidgetRenderer.render(context,store.widget,store.theme,660,320,time,store.weather).asImageBitmap()
+                    val kid=store.widget
+                    val decor=store.decor(kid?.room ?: Room.nursery)
+                    val preview=remember(kid,store.theme,store.weather,decor,store.widgetStyle,store.vibe,time) {
+                        WidgetRenderer.render(context,kid,store.theme,660,320,time,store.weather,decor,store.widgetStyle,store.vibe).asImageBitmap()
                     }
-                    Image(preview,"Widget preview",Modifier.fillMaxWidth().aspectRatio(660/320f))
+                    Image(preview,"Widget preview, ${store.widgetStyle.label}",Modifier.fillMaxWidth().aspectRatio(660/320f))
+                    Column {
+                        Text("Style",style=type.labelLarge,modifier=Modifier.semantics { heading() })
+                        Text(store.widgetStyle.line,style=type.labelMedium,color=p.legible(p.ink,p.sky))
+                    }
+                    Cells(WidgetStyle.entries,70.dp) { style,cell ->
+                        // The room itself wears no badge, so it needn't be painted again for one.
+                        val vibe=if(style==WidgetStyle.LIVING_ROOM) ParentVibe.NONE else store.vibe
+                        val small=remember(kid,store.theme,store.weather,decor,vibe,time) {
+                            WidgetRenderer.render(context,kid,store.theme,300,300,time,store.weather,decor,style,vibe).asImageBitmap()
+                        }
+                        StyleCard(style,style==store.widgetStyle,small,cell) {
+                            store.frame(style)
+                            home.sound(Cue.Chime)
+                        }
+                    }
+                    Column(Modifier.padding(top=3.dp)) {
+                        Text("My badge",style=type.labelLarge,modifier=Modifier.semantics { heading() })
+                        Text(if(store.widgetStyle==WidgetStyle.LIVING_ROOM) "The Status Card and the Pocket Window wear it." else "Only on this phone’s widget.",
+                            style=type.labelMedium,color=p.legible(p.ink,p.sky))
+                    }
+                    Wrap {
+                        for(vibe in ParentVibe.entries) VibePill(vibe,vibe==store.vibe) {
+                            store.feel(vibe)
+                            home.sound(Cue.Drop)
+                        }
+                    }
                     Text("Long-press your home screen, open Widgets and drag Kinling into a free spot. Stretch it for a longer thought.",style=type.bodyMedium)
                     Continue("Refresh widget now",!home.busy) {
                         home.action {
@@ -305,6 +335,38 @@ private fun WeatherCard(weather:SpaceWeather,chosen:Boolean,kid:Portrait,time:Da
             .graphicsLayer { compositingStrategy=CompositingStrategy.Offscreen },frozen,weather)
         Doodle(weather.icon,Modifier.size(24.dp))
         Text(weather.label(),style=type.labelSmall,textAlign=TextAlign.Center)
+    }
+}
+
+/** One way to hang the kid on the home screen, as it would look there today. */
+@Composable
+private fun StyleCard(style:WidgetStyle,chosen:Boolean,picture:ImageBitmap,modifier:Modifier,choose:()->Unit) {
+    val p=palette
+    val shape=RoundedCornerShape(16.dp)
+    Column(modifier.clip(shape).background(if(chosen) p.chosen else p.paper)
+        .border(if(chosen) 3.dp else 1.dp,if(chosen) p.primary else p.edge,shape)
+        .semantics { selected=chosen }
+        .clickable(role=Role.RadioButton,onClick=choose).padding(6.dp),
+        horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)) {
+        Image(picture,null,Modifier.fillMaxWidth().widthIn(max=116.dp).aspectRatio(1f))
+        Box(Modifier.weight(1f).heightIn(min=34.dp),contentAlignment=Alignment.Center) {
+            Text(style.label,style=type.labelSmall,textAlign=TextAlign.Center,color=p.legible(p.ink,if(chosen) p.chosen else p.paper))
+        }
+    }
+}
+
+@Composable
+private fun VibePill(vibe:ParentVibe,chosen:Boolean,choose:()->Unit) {
+    val p=palette
+    val shape=RoundedCornerShape(23.dp)
+    val ground=if(chosen) p.chosen else p.card
+    Row(Modifier.defaultMinSize(minHeight=46.dp).clip(shape).background(ground)
+        .border(if(chosen) 3.dp else p.borderWidth,if(chosen) p.primary else p.edge,shape)
+        .semantics { selected=chosen }
+        .clickable(role=Role.RadioButton,onClick=choose).padding(start=if(vibe==ParentVibe.NONE) 13.dp else 9.dp,end=13.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        if(vibe!=ParentVibe.NONE) Doodle(vibe.icon,Modifier.size(24.dp))
+        Text(vibe.label,style=type.labelMedium,color=p.legible(p.ink,ground))
     }
 }
 

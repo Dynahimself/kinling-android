@@ -3,9 +3,11 @@ package dev.dyna.kinling.data
 import android.content.Context
 import androidx.compose.runtime.*
 import dev.dyna.kinling.art.Motion
+import dev.dyna.kinling.art.RoomDecor
 import dev.dyna.kinling.art.SpaceWeather
 import dev.dyna.kinling.net.*
 import dev.dyna.kinling.ui.theme.Theme
+import dev.dyna.kinling.widget.WidgetStyle
 import java.time.Instant
 import org.json.*
 
@@ -24,6 +26,20 @@ enum class AlertTopic(val label: String) {
     TUMMY("Tummy"),
     SLEEP("Sleep"),
     NOTES("Notes"),
+}
+
+/**
+ * What this parent is up to. It hangs on the widget of this phone and is never sent anywhere: whoever wants the others to
+ * know asks the kid to leave them a note. Names are persisted.
+ */
+enum class ParentVibe(val label: String, internal val icon: String) {
+    NONE("No badge", "blank"),
+    COZY("Cozy", "cuddle"),
+    MISSING_YOU("Missing you", "heart"),
+    STUDYING("Studying", "book"),
+    GAMING("Gaming", "gamepad"),
+    NAPPING("Napping", "moon"),
+    FREE_TO_HANG("Free to hang", "sun"),
 }
 
 /**
@@ -66,6 +82,42 @@ class KinlingStore(context: Context) {
             SpaceWeather.entries.find { it.name == prefs.getString("weather", null) } ?: SpaceWeather.BREEZY
         )
         private set
+
+    private val decors =
+        mutableStateMapOf<Room, RoomDecor>().apply {
+            for (room in Room.entries) put(room, RoomDecor.read(room, prefs.getString("decor_${room.name}", null)))
+        }
+
+    /** How this family has done up [room], here and on the home screen. */
+    fun decor(room: Room) = decors[room] ?: RoomDecor.classic(room)
+
+    fun decorate(room: Room, value: RoomDecor) {
+        decors[room] = value
+        prefs.edit().apply {
+            if (value == RoomDecor.classic(room)) remove("decor_${room.name}") else putString("decor_${room.name}", value.code)
+        }.apply()
+    }
+
+    /** What the home screen shows: the whole room, a card full of news, or a window to look through. */
+    var widgetStyle by
+        mutableStateOf(
+            WidgetStyle.entries.find { it.name == prefs.getString("widget_style", null) } ?: WidgetStyle.LIVING_ROOM
+        )
+        private set
+
+    fun frame(value: WidgetStyle) {
+        widgetStyle = value
+        prefs.edit().putString("widget_style", value.name).apply()
+    }
+
+    var vibe by
+        mutableStateOf(ParentVibe.entries.find { it.name == prefs.getString("vibe", null) } ?: ParentVibe.NONE)
+        private set
+
+    fun feel(value: ParentVibe) {
+        vibe = value
+        prefs.edit().putString("vibe", value.name).apply()
+    }
 
     var sound by mutableStateOf(prefs.getBoolean("sound", true))
         private set

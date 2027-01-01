@@ -81,7 +81,7 @@ class Hangout(private val species: Species, private val stage: Stage, private va
     internal val vocabulary = director.vocabulary + (ANSWERS + HangoutDirector.asleep(species) + SNUGGLED + EggPlay.entries.map(HangoutDirector::inside))
 
     /** What the kid is like by now. [held] is for as long as somebody has its attention, and [kid] then says how it looks. */
-    internal fun mind(room: Room, light: Daylight, kid: Portrait, held: Boolean) {
+    internal fun mind(room: Room, light: Daylight, kid: Portrait, held: Boolean, corner: RoomToy = RoomToy.CLASSIC) {
         val moved = this.room != null && this.room != room && stage != Stage.egg
         // Where everybody sees it now, and that is where it stays if it has to.
         val there = across()
@@ -92,7 +92,7 @@ class Hangout(private val species: Species, private val stage: Stage, private va
         asleep = kid.pose == Pose.sleep
         this.held = held
         silhouette.gear = kid.accessory
-        director.mind(room, kid.mood, light)
+        director.mind(room, kid.mood, light, corner)
         if (moved && !asleep) {
             hello = false
             if (held) stay(there, depth)
