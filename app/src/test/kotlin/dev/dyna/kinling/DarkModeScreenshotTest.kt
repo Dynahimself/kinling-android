@@ -113,7 +113,7 @@ class DarkModeScreenshotTest : ScreenHarness() {
     }
 
     @Test
-    fun doodles() = render("doodles_dark", 600, 1120, look = calm("doodles", .25f)) { doodleSheet(ThemeShelf.DARK) }
+    fun doodles() = render("doodles_dark", 600, 1480, look = calm("doodles", .25f)) { doodleSheet(ThemeShelf.DARK) }
 
     @Test
     fun widgets() = widgetSheet(ThemeShelf.DARK, "widget_preview_dark")

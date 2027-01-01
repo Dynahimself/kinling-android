@@ -254,7 +254,7 @@ abstract class ScreenHarness : TidyLooper() {
                 Column(Modifier.fillMaxWidth().background(palette.card).padding(10.dp)) {
                     androidx.compose.material3.Text(theme.title)
                     for(row in listOf("keepsake_saved","promise_made","promise_updated","question_queued","kid_word_coined","plan","wish",
-                        "drawing","craft","treasure","story","song","inside_joke","hands").chunked(7)) Row {
+                        "drawing","craft","treasure","story","song","inside_joke","hands","breezy","rainy","petals","snowy").chunked(7)) Row {
                         for(tag in row) Row(Modifier.padding(5.dp)) {
                             Doodle(tag,Modifier.size(50.dp))
                             Doodle(tag,Modifier.size(18.dp))

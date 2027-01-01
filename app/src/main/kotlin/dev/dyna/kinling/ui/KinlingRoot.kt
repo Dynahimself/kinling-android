@@ -55,7 +55,7 @@ private const val LINGER = 10 * 60_000L
 fun KinlingRoot(store: KinlingStore, player: PcmPlayer, arcade: ArcadeHost, link: String? = null, consumed: () -> Unit = {}) {
     val context = LocalContext.current
     val sound: (Cue) -> Unit = { if (store.sound) player.play(it) }
-    LaunchedEffect(store.widget, store.theme, store.session?.token) {
+    LaunchedEffect(store.widget, store.theme, store.weather, store.session?.token) {
         Widgets.publish(context, store)
     }
     LaunchedEffect(store.session?.token, store.alerts) { Widgets.schedule(context, store) }

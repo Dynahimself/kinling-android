@@ -22,14 +22,30 @@ internal fun pool(color: Int, alpha: Int, reach: Float) =
  * A lamp in a dark room, laid over a finished scene: [near] is what it leaves of the colours in the middle, [far] what
  * is left of them in the corners. Everything keeps its own colour and its outline, there is only less light on it.
  */
-internal class Lamplight(near: Int, far: Int, x: Float, y: Float, reach: Float) {
+internal class Lamplight(private val near: Int, private val far: Int, private val x: Float, private val y: Float, private val reach: Float) {
+    private val middle = tint(near, far, .52f)
+    val shader = RadialGradient(x, y, reach, intArrayOf(near, middle, far), floatArrayOf(.12f, .52f, 1f), Shader.TileMode.CLAMP)
     private val paint =
         Paint().apply {
-            shader = RadialGradient(x, y, reach, intArrayOf(near, tint(near, far, .52f), far), floatArrayOf(.12f, .52f, 1f), Shader.TileMode.CLAMP)
+            shader = this@Lamplight.shader
             xfermode = PorterDuffXfermode(PorterDuff.Mode.MULTIPLY)
+        }
+    // The same light in rings, for things that move through the finished scene and can't be painted over.
+    private val rings =
+        Array(RINGS + 1) {
+            val d = it / RINGS.toFloat()
+            LightingColorFilter(if (d < .52f) tint(near, middle, ((d - .12f) / .4f).coerceIn(0f, 1f)) else tint(middle, far, (d - .52f) / .48f), 0)
         }
 
     fun fall(canvas: Canvas, left: Float, top: Float, right: Float, bottom: Float) = canvas.drawRect(left, top, right, bottom, paint)
+
+    /** What it leaves of the colours at one place. */
+    fun at(px: Float, py: Float): ColorFilter =
+        rings[(kotlin.math.hypot(px - x, py - y) / reach * RINGS + .5f).toInt().coerceAtMost(RINGS)]
+
+    private companion object {
+        const val RINGS = 24
+    }
 }
 
 // SVG paths describe the unposed pieces. Parse each literal once, never transform the shared path.
@@ -61,9 +77,12 @@ internal open class Sketch(val p: Palette, scene: Boolean = false) {
     val card = p.paints.card.toArgb()
     val rim = if (p.isDark && !scene) p.paints.rim.toArgb() else if (candy) ink else P.umber
     val line = if (candy) 5f else if (botanical) 2.4f else 3.4f
+    /** The light that falls on whatever is painted next, or null where a colour shows as it is. */
+    var glaze: ColorFilter? = null
 
     private fun brush(color: Int, width: Float = 0f, shader: Shader? = null): Paint {
         paint.shader = shader
+        paint.colorFilter = glaze
         paint.color = color
         paint.style = if (width == 0f) Paint.Style.FILL else Paint.Style.STROKE
         paint.strokeWidth = width
@@ -168,6 +187,14 @@ internal open class Sketch(val p: Palette, scene: Boolean = false) {
 
     fun dash(x: Float, y: Float, xx: Float, yy: Float, color: Int, weight: Float = 3f) =
         c.drawLine(x, y, xx, yy, brush(color, weight))
+
+    /** [count] separate lines in one go, four numbers each. */
+    fun lines(ends: FloatArray, count: Int, color: Int, weight: Float) =
+        c.drawLines(ends, 0, count * 4, brush(color, weight))
+
+    /** [count] round dots in one go, two numbers each. */
+    fun dots(centers: FloatArray, count: Int, color: Int, weight: Float) =
+        c.drawPoints(centers, 0, count * 2, brush(color, weight))
 
     fun heart(x: Float, y: Float, s: Float, color: Int, angle: Float = 0f, border: Int = 0) {
         at(x, y, s, angle = angle) {

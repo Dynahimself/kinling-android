@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import dev.dyna.kinling.art.*
+import dev.dyna.kinling.audio.Cue
 import dev.dyna.kinling.data.*
 import dev.dyna.kinling.net.*
 import dev.dyna.kinling.ui.*
@@ -52,13 +53,15 @@ abstract class HouseHarness : TidyLooper() {
     internal val arcade by lazy { ArcadeHost(context).apply { onStart(); onResume() } }
     internal val graph get() = arcade.graph
     internal lateinit var home: Family
+    /** Every sound the family made, whether or not it was switched on. */
+    internal val heard = mutableListOf<Cue>()
 
     @After
     fun closeArcade() = runBlocking { arcade.close() }
 
     /** A family at home with the arcade next door. Sizes are in dp, and [text] is the phone's own text size. */
     internal fun house(width: Int = 390, height: Int = 844, theme: Theme = Theme.STORYBOOK, text: Float = 1f, coins: Int? = 120,
-        kid: KidSummary? = mochi, block: Phone.() -> Unit) {
+        kid: KidSummary? = mochi, motion: Motion = Motion.STILL, time: Daylight = Daylight.Morning, block: Phone.() -> Unit) {
         val wide = Host.wide(width.toFloat(), height.toFloat())
         val density = context.resources.displayMetrics.density
         onPhone({
@@ -69,17 +72,17 @@ abstract class HouseHarness : TidyLooper() {
                 store.signIn("http://127.0.0.1:1", session)
                 store.cache(Nursery(listOfNotNull(kid), "Our Nursery", coins), kid?.id)
                 store.appearance(theme)
-                Family(store, session, scope, Catalog.bundled(at)) {}.also {
+                Family(store, session, scope, Catalog.bundled(at)) { heard += it }.also {
                     it.connection = Connection.Live
                     home = it
                 }
             }
             CompositionLocalProvider(LocalDensity provides Density(density, text)) {
                 KinlingTheme(family.store.theme) {
-                    CompositionLocalProvider(LocalMotion provides Motion.STILL, LocalArcade provides arcade, LocalHouse provides family.store.theme) {
+                    CompositionLocalProvider(LocalMotion provides motion, LocalArcade provides arcade, LocalHouse provides family.store.theme) {
                         Page(framed = false, inset = false) {
                             OpenDoor(family)
-                            Household(family, time = Daylight.Morning)
+                            Household(family, time = time)
                         }
                     }
                 }

@@ -178,6 +178,27 @@ internal fun Sketch.doodle(tag: String?) {
             shape("M-15,10 Q-26,2 -15,-6 Q-9,-20 5,-9 Q18,-11 17,0 Q26,13 -15,10Z",card,rim,2.5f)
             heart(0f,2f,.52f,P.pink)
         }
+        "breezy" -> {
+            for(wide in 0..1) {
+                val color=if(wide==0) rim else if(p.isDark) P.dew else sky
+                val weight=if(wide==0) 8.4f else 3.8f
+                stroke("M-20,-5 H6 C19,-5 17,-20 7,-18 C3,-17 2,-13 5,-11 M-15,4 H14 C25,4 23,18 13,16 C10,15 9,12 11,10 M-21,13 H0",color,weight)
+            }
+            leaf(-13f,-8f,.42f,62f,P.grass,rim)
+        }
+        "rainy" -> {
+            for(i in 0..2) shape("M${-11+i*11},${9+i%2*3} q5,8 0,11 q-5,-3 0,-11Z",P.dew,rim,1.8f)
+            shape("M-15,6 Q-26,-2 -15,-10 Q-9,-24 5,-13 Q18,-15 17,-4 Q26,9 -15,6Z",if(p.isDark) P.denim else card,rim,2.5f)
+            stroke("M-11,-9 Q-7,-15 -2,-14",P.icing,2.4f)
+        }
+        "petals" -> {
+            for(i in 0..4) at(0f,-1f,angle=i*72f) { shape("M0,-2 C-13,-9 -9,-22 -3,-20 L0,-16 L3,-20 C9,-22 13,-9 0,-2Z",P.pink,rim,2.1f) }
+            oval(0f,-1f,5f,5f,P.lemon,rim,1.8f)
+        }
+        "snowy" -> {
+            stroke("M0,-18 V18 M-15.6,-9 L15.6,9 M-15.6,9 L15.6,-9 M-5,-16 L0,-11 L5,-16 M-5,16 L0,11 L5,16 M-17,-3 L-10,-6 L-11,-13 M17,3 L10,6 L11,13 M-17,3 L-10,6 L-11,13 M17,-3 L10,-6 L11,-13",rim,6.6f)
+            stroke("M0,-18 V18 M-15.6,-9 L15.6,9 M-15.6,9 L15.6,-9 M-5,-16 L0,-11 L5,-16 M-5,16 L0,11 L5,16 M-17,-3 L-10,-6 L-11,-13 M17,3 L10,6 L11,13 M-17,3 L-10,6 L-11,13 M17,-3 L10,-6 L11,-13",if(p.isDark) P.icing else P.dew,2.8f)
+        }
         else -> if(!keepsake(tag) && !treat(tag)) {
             oval(0f,0f,18f,18f,butter,rim,2.5f)
             both {

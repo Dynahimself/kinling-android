@@ -9,6 +9,7 @@ import androidx.work.*
 import dev.dyna.kinling.*
 import dev.dyna.kinling.R
 import dev.dyna.kinling.art.Daylight
+import dev.dyna.kinling.art.SpaceWeather
 import dev.dyna.kinling.data.KinlingStore
 import dev.dyna.kinling.net.*
 import dev.dyna.kinling.notify.CareNotifier
@@ -112,9 +113,9 @@ internal object Widgets {
     }
 
     /** Everything that changes the picture or its tap target. */
-    private data class Face(val kid:WidgetSnapshot?,val theme:Theme,val light:Daylight) {
+    private data class Face(val kid:WidgetSnapshot?,val theme:Theme,val light:Daylight,val weather:SpaceWeather) {
         // Only a digest outlives the process, so signing out leaves no family details behind.
-        val digest get()="${theme.name} ${light.name} ${kid?.json()?.toString().hashCode()}"
+        val digest get()="${theme.name} ${light.name} ${weather.name} ${kid?.json()?.toString().hashCode()}"
     }
 
     private fun face(store:KinlingStore): Face {
@@ -122,7 +123,7 @@ internal object Widgets {
         val kid=store.widget?.takeIf { store.session!=null }
             ?.copy(updatedAt="",householdCoins=null,careAlerts=emptyList(),speciesProfile=null)
         // The empty nest has no time of day, so a signed-out launcher is drawn once and left alone.
-        return Face(kid,store.theme,if(kid==null) Daylight.Morning else Daylight.at())
+        return Face(kid,store.theme,if(kid==null) Daylight.Morning else Daylight.at(),store.weather)
     }
 
     /** Draw and send only when the picture differs from what the launcher already shows, or on [force]. */
@@ -154,7 +155,7 @@ internal object Widgets {
         val density=context.resources.displayMetrics.density
         val scale=min(density.coerceAtLeast(1.5f),sqrt(210000f/(width*height)))
         val bitmap=withContext(Dispatchers.Default) {
-            WidgetRenderer.render(context,kid,face.theme,(width*scale).roundToInt(),(height*scale).roundToInt(),face.light)
+            WidgetRenderer.render(context,kid,face.theme,(width*scale).roundToInt(),(height*scale).roundToInt(),face.light,face.weather)
         }
         if(face(store)!=face) return false
         val views=RemoteViews(context.packageName,R.layout.kinling_widget).apply {

@@ -7,6 +7,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 
 enum class Motion {
@@ -25,22 +26,44 @@ fun artClock(visible: Boolean = true): FloatState {
         return frozen
     val life = LocalLifecycleOwner.current.lifecycle
     val time = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(life) {
+    LaunchedEffect(life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { time.tick() } }
+    return time
+}
+
+/**
+ * One time for a whole room, so the kid, the curtains and the clouds move together. Behind a sheet it stands still
+ * and goes on from there, instead of starting over. A calm room only moves for as long as it takes to answer a tap.
+ */
+@Composable
+internal fun roomClock(visible: Boolean, impulse: RoomImpulse?): FloatState {
+    val motion = LocalMotion.current
+    val time = remember { mutableFloatStateOf(0f) }
+    if (!visible || motion == Motion.STILL || !LocalWindowInfo.current.isWindowFocused) return time
+    val life = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(life, motion, impulse) {
         life.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            // Keep the frame delay on the UI looper even when the Compose dispatcher uses a
-            // fallback timer.
-            withContext(Dispatchers.Main.immediate) {
-                var previous = 0L
-                while (true) {
-                    withFrameMillis { now ->
-                        if (previous != 0L)
-                            time.floatValue += (now - previous).coerceAtMost(100) / 1000f
-                        previous = now
-                    }
-                    delay(32)
-                }
-            }
+            // Hours of counting would leave too few digits for a smooth wing beat.
+            if (time.floatValue > 3600f) time.floatValue %= 3600f
+            if (motion == Motion.LIVELY) time.tick(impulse)
+            else if (impulse != null) snapshotFlow { impulse.taps }.collectLatest { time.tick(impulse) { impulse.busy } }
         }
     }
     return time
+}
+
+/** Thirty steady frames a second, which is every second one of most screens, and all of them while an [impulse] plays out. */
+private suspend fun MutableFloatState.tick(impulse: RoomImpulse? = null, going: () -> Boolean = { true }) {
+    // Keep the frame delay on the UI looper even when the Compose dispatcher uses a
+    // fallback timer.
+    withContext(Dispatchers.Main.immediate) {
+        var previous = 0L
+        while (going()) {
+            withFrameMillis { now ->
+                if (previous != 0L) floatValue += (now - previous).coerceAtMost(100) / 1000f
+                previous = now
+                impulse?.settle(floatValue)
+            }
+            if (impulse == null || !impulse.busy) delay(24)
+        }
+    }
 }

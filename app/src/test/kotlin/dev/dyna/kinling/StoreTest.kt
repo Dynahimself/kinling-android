@@ -1,6 +1,6 @@
 package dev.dyna.kinling
 
-import dev.dyna.kinling.art.Motion
+import dev.dyna.kinling.art.*
 import dev.dyna.kinling.data.*
 import dev.dyna.kinling.net.*
 import dev.dyna.kinling.ui.theme.Theme
@@ -20,6 +20,7 @@ class StoreTest : TidyLooper() {
             signIn("example.org:8420", sessionFixture())
             appearance(Theme.COTTAGE)
             animate(Motion.STILL)
+            atmosphere(SpaceWeather.PETALS)
             audio(false)
             update(mochi, true)
         }
@@ -28,6 +29,7 @@ class StoreTest : TidyLooper() {
             assertEquals(sessionFixture(), session)
             assertEquals(Theme.COTTAGE, theme)
             assertEquals(Motion.STILL, motion)
+            assertEquals(SpaceWeather.PETALS, weather)
             assertFalse(sound)
             assertEquals(mochi, nursery?.kids?.single())
             assertEquals(mochi.id, widget?.kidId)
@@ -37,6 +39,7 @@ class StoreTest : TidyLooper() {
             assertNull(session)
             assertNull(widget)
             assertNull(nursery)
+            assertEquals("The weather stays, like the theme does", SpaceWeather.PETALS, weather)
             assertEquals(Theme.COTTAGE, theme)
         }
     }

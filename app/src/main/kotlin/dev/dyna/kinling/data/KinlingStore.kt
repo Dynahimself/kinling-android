@@ -3,6 +3,7 @@ package dev.dyna.kinling.data
 import android.content.Context
 import androidx.compose.runtime.*
 import dev.dyna.kinling.art.Motion
+import dev.dyna.kinling.art.SpaceWeather
 import dev.dyna.kinling.net.*
 import dev.dyna.kinling.ui.theme.Theme
 import java.time.Instant
@@ -56,6 +57,13 @@ class KinlingStore(context: Context) {
     var motion by
         mutableStateOf(
             Motion.entries.find { it.name == prefs.getString("motion", null) } ?: Motion.LIVELY
+        )
+        private set
+
+    /** What it is like outside every room, here and on the home screen. */
+    var weather by
+        mutableStateOf(
+            SpaceWeather.entries.find { it.name == prefs.getString("weather", null) } ?: SpaceWeather.BREEZY
         )
         private set
 
@@ -178,6 +186,11 @@ class KinlingStore(context: Context) {
     fun animate(value: Motion) {
         motion = value
         prefs.edit().putString("motion", value.name).apply()
+    }
+
+    fun atmosphere(value: SpaceWeather) {
+        weather = value
+        prefs.edit().putString("weather", value.name).apply()
     }
 
     fun audio(value: Boolean) {

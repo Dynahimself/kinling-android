@@ -7,6 +7,7 @@ import android.os.Looper
 import android.widget.RemoteViews
 import androidx.work.*
 import androidx.work.testing.*
+import dev.dyna.kinling.art.*
 import dev.dyna.kinling.data.QuietHours
 import dev.dyna.kinling.net.*
 import dev.dyna.kinling.ui.theme.Theme
@@ -133,6 +134,25 @@ class WidgetRefreshTest : TidyLooper() {
         server.enqueue(MockResponse().setResponseCode(401).setBody("""{"code":"invalid_token","detail":"Sign in"}"""))
         tick()
         assertTrue("A signed-out phone keeps nothing",tags().isEmpty())
+    }
+
+    @Test fun anotherWeatherIsAnotherPicture() {
+        signIn()
+        answer(mochi,"one")
+        assertEquals(1,tick())
+        for(weather in listOf(SpaceWeather.RAINY,SpaceWeather.PETALS,SpaceWeather.SNOWY,SpaceWeather.BREEZY)) {
+            app.store.atmosphere(weather)
+            answer(mochi,weather.name)
+            assertEquals("$weather",1,tick())
+            answer(mochi,"${weather.name} again")
+            assertEquals("$weather twice",0,tick())
+        }
+        val snapshot=mochi.copy(room=Room.backyard).snapshot("now")
+        val pictures=SpaceWeather.entries.map { weather ->
+            val image=WidgetRenderer.render(app,snapshot,Theme.STORYBOOK,510,250,Daylight.Morning,weather)
+            IntArray(image.width*image.height).also { image.getPixels(it,0,image.width,0,0,image.width,image.height) }.contentHashCode()
+        }
+        assertEquals(4,pictures.toSet().size)
     }
 
     @Test fun launcherRequestsAlwaysDraw() {

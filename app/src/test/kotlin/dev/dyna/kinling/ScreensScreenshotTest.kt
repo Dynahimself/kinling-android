@@ -221,7 +221,7 @@ class ScreensScreenshotTest : ScreenHarness() {
         chapter(Chapter.Growth,null,720,360)
     }
 
-    @Test fun doodles() = render("doodles_family",600,560) { doodleSheet(ThemeShelf.ORIGINALS) }
+    @Test fun doodles() = render("doodles_family",600,740) { doodleSheet(ThemeShelf.ORIGINALS) }
 
     @Test fun widgets() = widgetSheet(ThemeShelf.ORIGINALS,"widget_preview_themes")
     @Test fun brightWidgets() = widgetSheet(ThemeShelf.BRIGHT,"widget_preview_bright")

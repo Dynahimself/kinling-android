@@ -22,6 +22,12 @@ enum class Cue {
     Tumble,
     Coins,
     Fanfare,
+    // What the things in a room say when somebody touches them.
+    Breeze,
+    Cuckoo,
+    Kettle,
+    Squeak,
+    Bubbles,
 }
 
 /** The rung for a [streak], counting from one. It stays on top once it gets there. */
@@ -64,6 +70,11 @@ object CozySynth {
                 Cue.Tumble -> .84
                 Cue.Coins -> .7
                 Cue.Fanfare -> 1.35
+                Cue.Breeze -> 1.1
+                Cue.Cuckoo -> .86
+                Cue.Kettle -> .8
+                Cue.Squeak -> .38
+                Cue.Bubbles -> .62
                 else -> .5
             }
         val frames = (rate * seconds).toInt()
@@ -114,6 +125,43 @@ object CozySynth {
                         .4 * bell(t, 523.25, 5.0) + .4 * bell(t - .12, 659.25, 5.0) + .4 * bell(t - .24, 783.99, 5.0) +
                             .42 * bell(t - .4, 1046.5, 3.2) + .24 * bell(t - .4, 659.25, 3.2) + .2 * bell(t - .4, 783.99, 3.2) +
                             .16 * bell(t - .52, 2093.0, 6.0)
+                    Cue.Breeze -> {
+                        // The same hush as a rustle, opening up and closing again like a gust does.
+                        val swell = sin(PI * t / seconds).pow(1.6)
+                        soft += (hush(i) - soft) * (.025 + .085 * swell)
+                        soft * 1.9 * swell + .035 * sin(phase * 660 + 5 * sin(phase * 1.7)) * swell
+                    }
+                    Cue.Cuckoo -> {
+                        // A minor third down, on a little wooden pipe.
+                        val second = t >= .36
+                        val u = if (second) t - .36 else t
+                        val a = 2 * PI * (if (second) 659.25 else 783.99) * u
+                        val long = if (second) .42 else .27
+                        val blow = min(1.0, u / .025) * (1 - u / long).coerceAtLeast(0.0).pow(.7)
+                        (sin(a) + .2 * sin(2 * a) + .07 * sin(3 * a)) * .62 * blow + .3 * wood(t, 620.0)
+                    }
+                    Cue.Kettle -> {
+                        // Climbs to its note, trembles there and is taken off the heat.
+                        val a = 2 * PI * (1480 * t + 620 * (exp(-9 * t) - 1) / 9) + .9 * sin(phase * 17)
+                        val blow = min(1.0, t / .09) * (1 - t / seconds).pow(.8)
+                        (.3 * sin(a) + .1 * sin(a * 1.5) + .05 * hush(i)) * blow
+                    }
+                    Cue.Squeak -> {
+                        val second = t >= .17
+                        val u = if (second) t - .17 else t
+                        val long = if (second) .2 else .13
+                        val k = (u / long).coerceAtMost(1.0)
+                        val a = 2 * PI * ((if (second) 980 else 860) * u + 560 * long / PI * (1 - cos(PI * k)))
+                        (sin(a) + .34 * sin(2 * a) + .16 * sin(3 * a)) * .5 * sin(PI * k).pow(.7)
+                    }
+                    Cue.Bubbles -> {
+                        var sum = 0.0
+                        for (n in 0..5) {
+                            val u = t - n * (.088 - n * .004)
+                            if (u > 0) sum += (.72 - n * .07) * sin(2 * PI * ((330 + n * 74) * u + 1500 * u * u)) * exp(-25 * u) * min(1.0, u / .005)
+                        }
+                        sum
+                    }
                     else -> {
                         val pitch = ladder[cue.ordinal - Cue.Combo1.ordinal]
                         .8 * bell(t, pitch, 8.0) + .26 * bell(t - .05, pitch * 2, 9.0)

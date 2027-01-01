@@ -1,6 +1,8 @@
 package dev.dyna.kinling.ui.nursery
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.BasicTextField
@@ -11,6 +13,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.ImeAction
@@ -114,6 +118,35 @@ private fun Family.status() = when {
         else -> "Reconnecting"
     }
 
+/** Each of them has a voice, and something to say for itself. */
+private val RoomProp.cue get() = when (this) {
+    RoomProp.WINDOW -> Cue.Breeze
+    RoomProp.CLOCK -> Cue.Cuckoo
+    RoomProp.BUNTING -> Cue.Star
+    RoomProp.KETTLE -> Cue.Kettle
+    RoomProp.DUCK -> Cue.Squeak
+    RoomProp.TUB -> Cue.Bubbles
+    RoomProp.TREE -> Cue.Rustle
+}
+
+private val RoomProp.word get() = when (this) {
+    RoomProp.WINDOW -> "Whoosh!"
+    RoomProp.CLOCK -> "Cuckoo!"
+    RoomProp.BUNTING -> "Flutter!"
+    RoomProp.KETTLE -> "Toot toot!"
+    RoomProp.DUCK -> "Squeak!"
+    RoomProp.TUB -> "Blub blub!"
+    RoomProp.TREE -> "Rustle!"
+}
+
+/** Where a finger is on the stage, in the room's own units. A keyboard or a screen reader never has one. */
+private class Finger {
+    var down = false
+    var x = 0f
+    var y = 0f
+    var kid = 1f
+}
+
 @Composable
 private fun StageView(home: Family,kid: KidSummary,height: Dp,time: Daylight,covered: Boolean) {
     val p = palette
@@ -127,6 +160,29 @@ private fun StageView(home: Family,kid: KidSummary,height: Dp,time: Daylight,cov
             pet = false
         }
     }
+    val store = home.store
+    val motion = LocalMotion.current
+    val impulse = remember(current) { RoomImpulse() }
+    val finger = remember { Finger() }
+    // What the room has to say, in the corner where the kid's mood is otherwise.
+    var said by remember(current) { mutableStateOf<Pair<String,String>?>(null) }
+    var words by remember { mutableIntStateOf(0) }
+    LaunchedEffect(words) {
+        if (said != null) {
+            delay(1450)
+            said = null
+        }
+    }
+    fun say(text: String,icon: String) {
+        said = text to icon
+        words++
+    }
+    fun play(prop: RoomProp,x: Float=prop.x,y: Float=prop.y) {
+        if (motion != Motion.STILL) impulse.tap(prop,x,y)
+        home.sound(prop.cue)
+        pet = false
+        say(prop.word,"sparkle")
+    }
     val portrait = when {
         pet -> kid.portrait().copy(pose=if (kid.isSleeping) Pose.sleep else if (pats%2==1) Pose.cuddle else Pose.bounce,
             mood=if (pats%2==1 || kid.isSleeping) Mood.cozy else Mood.excited)
@@ -135,12 +191,32 @@ private fun StageView(home: Family,kid: KidSummary,height: Dp,time: Daylight,cov
     }
     Paper {
         Box(Modifier.fillMaxWidth().height(height)) {
-            Playroom(current,time,portrait,Modifier.fillMaxSize().clickable(role=Role.Button,onClickLabel="Pet ${kid.name}") {
-                pats++
-                home.sound(if(pats%2==1) Cue.Chime else Cue.Giggle)
-            }, if(covered) frozen else null)
-            Tag(if(pet) "Hee hee!" else if(kid.isSleeping) "Asleep" else kid.mood.label(),
-                p.card,if (kid.isSleeping) "moon" else "heart",Modifier.padding(10.dp))
+            // The click decides what it was for. All the finger does is say where.
+            Playroom(current,time,portrait,Modifier.fillMaxSize().pointerInput(Unit) {
+                awaitEachGesture {
+                    val at = awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial).position
+                    finger.x = RoomArt.across(at.x,size.width.toFloat(),size.height.toFloat())
+                    finger.y = RoomArt.down(at.y,size.width.toFloat(),size.height.toFloat())
+                    finger.kid = RoomArt.kid(size.width.toFloat(),size.height.toFloat())
+                    finger.down = true
+                    try {
+                        do { val event = awaitPointerEvent(PointerEventPass.Final) } while (event.changes.any { it.pressed })
+                    } finally { finger.down = false }
+                }
+            }.semantics {
+                customActions = RoomProp.within(current).map { CustomAccessibilityAction(it.deed) { play(it); true } }
+            }.clickable(role=Role.Button,onClickLabel="Pet ${kid.name}") {
+                val prop = if(finger.down) RoomProp.at(current,finger.x,finger.y,finger.kid) else null
+                if (prop != null) play(prop,finger.x,finger.y)
+                else {
+                    said = null
+                    pats++
+                    home.sound(if(pats%2==1) Cue.Chime else Cue.Giggle)
+                }
+            }, weather=store.weather,impulse=impulse,covered=covered)
+            val word = said
+            Tag(word?.first ?: if(pet) "Hee hee!" else if(kid.isSleeping) "Asleep" else kid.mood.label(),
+                p.card,word?.second ?: if (kid.isSleeping) "moon" else "heart",Modifier.padding(10.dp))
             Tag(home.status(),if(home.connection==Connection.Live) p.sage else p.peach,
                 modifier=Modifier.align(Alignment.BottomStart).padding(9.dp))
             kid.speciesProfile?.let { RhythmChip(it,Modifier.align(Alignment.BottomEnd).padding(9.dp)) }
@@ -148,18 +224,40 @@ private fun StageView(home: Family,kid: KidSummary,height: Dp,time: Daylight,cov
                 .clickable(enabled=!home.busy,role=Role.Button) { home.error=null; home.panel=Panel.Clothes }
                 .semantics { contentDescription="Wardrobe" },contentAlignment=Alignment.Center) { Doodle("crown") }
         }
-        Row(Modifier.fillMaxWidth().padding(4.dp),verticalAlignment=Alignment.CenterVertically) {
+        RoomStrip(home,current,::say)
+    }
+}
+
+/** The four rooms, and the weather around all of them. */
+@Composable
+private fun RoomStrip(home: Family,current: Room,say: (String,String)->Unit) {
+    val p = palette
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(4.dp)) {
+        // All four names in a line, and some air around each. Large letters on a small phone give in a little.
+        val names = Room.entries.map { it.label() }
+        val style = shrunk(listOf(names.joinToString("")),type.labelSmall,maxWidth-50.dp-14.dp*names.size)
+        Row(verticalAlignment=Alignment.CenterVertically) {
             for (room in Room.entries) {
                 val active = room==current
-                Box(Modifier.weight(if(room==Room.bath) .74f else 1f).heightIn(min=40.dp)
+                Box(Modifier.weight(room.label().length+2f).heightIn(min=40.dp)
                     .clip(CircleShape).background(if(active) p.chosen else p.card)
                     .semantics { selected=active }
                     .clickable(enabled=!home.busy,role=Role.RadioButton) {
                         if (!active) home.patch(KidPatch(room=room))
                     },contentAlignment=Alignment.Center) {
-                    Text(room.label(),style=type.labelSmall,textAlign=TextAlign.Center)
+                    Text(room.label(),style=style,textAlign=TextAlign.Center)
                 }
             }
+            // Round the weather goes, a tap at a time. Settings has all four side by side.
+            val weather = home.store.weather
+            Box(Modifier.padding(start=4.dp).size(46.dp,40.dp).clip(CircleShape).background(p.sky)
+                .border(p.borderWidth,p.edge,CircleShape)
+                .semantics { contentDescription="Atmosphere, ${weather.label()}" }
+                .clickable(role=Role.Button,onClickLabel="Change to ${weather.next.label()}") {
+                    home.store.atmosphere(weather.next)
+                    home.sound(Cue.Drop)
+                    say(weather.next.label(),weather.next.icon)
+                },contentAlignment=Alignment.Center) { Doodle(weather.icon,Modifier.size(28.dp)) }
         }
     }
 }

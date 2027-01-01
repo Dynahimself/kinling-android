@@ -138,6 +138,16 @@ private fun HouseSettings(home:Family,wide:Boolean,silence:()->Unit,time:Dayligh
                             }
                         }
                     }
+                    Column(Modifier.padding(top=3.dp)) {
+                        Text("Atmosphere",style=type.labelLarge,modifier=Modifier.semantics { heading() })
+                        Text(store.weather.line,style=type.labelMedium,color=p.quiet)
+                    }
+                    Cells(SpaceWeather.entries,72.dp) { weather,cell ->
+                        WeatherCard(weather,weather==store.weather,kid,time,cell) {
+                            store.atmosphere(weather)
+                            home.sound(Cue.Chime)
+                        }
+                    }
                     Text("Motion",style=type.labelLarge)
                     Wrap {
                         for(m in Motion.entries) Pill(m.label(),m==store.motion) { store.animate(m) }
@@ -158,8 +168,8 @@ private fun HouseSettings(home:Family,wide:Boolean,silence:()->Unit,time:Dayligh
             Paper(color=p.sky) {
                 Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Text("Home screen widget",style=type.titleLarge)
-                    val preview=remember(store.widget,store.theme,time) {
-                        WidgetRenderer.render(context,store.widget,store.theme,660,320,time).asImageBitmap()
+                    val preview=remember(store.widget,store.theme,store.weather,time) {
+                        WidgetRenderer.render(context,store.widget,store.theme,660,320,time,store.weather).asImageBitmap()
                     }
                     Image(preview,"Widget preview",Modifier.fillMaxWidth().aspectRatio(660/320f))
                     Text("Long-press your home screen, open Widgets and drag Kinling into a free spot. Stretch it for a longer thought.",style=type.bodyMedium)
@@ -278,6 +288,23 @@ private fun ThemeCard(theme:Theme,chosen:Boolean,room:Room,kid:Portrait,time:Day
             for(tone in listOf(p.primary,p.butter,p.rose,p.sky)) Box(Modifier.size(9.dp).background(tone,CircleShape)
                 .border(.75.dp,p.edge,CircleShape))
         }
+    }
+}
+
+/** The yard is where one sees at a glance what the weather is like. */
+@Composable
+private fun WeatherCard(weather:SpaceWeather,chosen:Boolean,kid:Portrait,time:Daylight,modifier:Modifier,choose:()->Unit) {
+    val p=palette
+    val shape=RoundedCornerShape(16.dp)
+    Column(modifier.clip(shape).background(if(chosen) p.chosen else p.paper)
+        .border(if(chosen) 3.dp else 1.dp,if(chosen) p.primary else p.edge,shape)
+        .semantics { selected=chosen }
+        .clickable(role=Role.RadioButton,onClick=choose).padding(6.dp),
+        horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)) {
+        Playroom(Room.backyard,time,kid,Modifier.fillMaxWidth().height(75.dp).clip(RoundedCornerShape(11.dp))
+            .graphicsLayer { compositingStrategy=CompositingStrategy.Offscreen },frozen,weather)
+        Doodle(weather.icon,Modifier.size(24.dp))
+        Text(weather.label(),style=type.labelSmall,textAlign=TextAlign.Center)
     }
 }
 

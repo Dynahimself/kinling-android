@@ -13,7 +13,7 @@ import dev.dyna.kinling.ui.theme.Pigment as P
 /** Draw at the launcher's aspect ratio, using the same 160-unit stage in Settings. */
 object WidgetRenderer {
     fun render(context: Context, kid: WidgetSnapshot?, theme: Theme, width: Int, height: Int,
-        light: Daylight = Daylight.at()): Bitmap {
+        light: Daylight = Daylight.at(), weather: SpaceWeather = SpaceWeather.BREEZY): Bitmap {
         val bitmap=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888)
         val canvas=Canvas(bitmap)
         val p=theme.palette()
@@ -34,7 +34,7 @@ object WidgetRenderer {
             canvas.drawText(TextUtils.ellipsize(value,text,limit.coerceAtLeast(1f),TextUtils.TruncateAt.END).toString(),x,y,text)
         }
         val image=kid?.portrait() ?: Portrait(Species.bunny,stage=Stage.egg)
-        RoomArt(kid?.room ?: Room.nursery,light,p).draw(canvas,w,h)
+        RoomArt(kid?.room ?: Room.nursery,light,p,weather).drawOnce(canvas,w,h)
         val edge=p.edge.toArgb()
         // Words stand on the page's own colours. By day the pictures wear a dark outline there, at night the page's edge.
         val paper=p.card.toArgb()

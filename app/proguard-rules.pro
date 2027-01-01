@@ -21,3 +21,6 @@
 -keep enum dev.dyna.nullblock.words.WordMode,dev.dyna.nullblock.words.WordCategory,dev.dyna.nullblock.words.WordDirection,dev.dyna.nullblock.words.WordAbility,dev.dyna.nullblock.words.WordEndReason,dev.dyna.nullblock.telemetry.WordModeFilter,dev.dyna.nullblock.telemetry.WordCategoryFilter {
     public static final ** *;
 }
+
+# The weather a family picked comes back by name, in the app and on the home screen.
+-keep enum dev.dyna.kinling.art.SpaceWeather { *; }
