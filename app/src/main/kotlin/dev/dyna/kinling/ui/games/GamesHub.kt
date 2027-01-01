@@ -144,6 +144,8 @@ private fun Cheer(kid: KidSummary) {
             kid.portrait().let { if (kid.isSleeping || kid.stage == Stage.egg) it else it.copy(pose = Pose.wave) },
             Modifier.size(54.dp).semantics { contentDescription = "${kid.name}, cheering" },
             frozen,
+            // A bat asleep hangs from the rim.
+            above = 4.dp,
         )
     }
 }
@@ -279,7 +281,7 @@ private fun MiniGames(home: Family, kid: KidSummary) {
     Paper {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Kinling(kid.portrait(), Modifier.size(64.dp), frozen)
+                Kinling(kid.portrait().awake(), Modifier.size(64.dp), frozen)
                 Text(
                     if (kid.stage == Stage.egg) "An egg can cheer along. The coins count all the same."
                     else "Play a round, then tell ${kid.name} all about it.",

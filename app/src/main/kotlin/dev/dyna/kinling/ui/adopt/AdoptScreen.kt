@@ -21,6 +21,7 @@ import dev.dyna.kinling.net.*
 import dev.dyna.kinling.ui.*
 import dev.dyna.kinling.ui.theme.*
 import dev.dyna.kinling.ui.theme.Pigment as P
+import dev.dyna.nullblock.ui.components.shrunk
 
 @Composable
 internal fun AdoptScreen(
@@ -69,6 +70,7 @@ internal fun AdoptScreen(
                         Daylight.Morning,
                         kid,
                         Modifier.fillMaxWidth().height(previewHeight),
+                        act = Act.ROAM,
                     )
                 }
                 nature(species)?.let { Nature(it) }
@@ -186,18 +188,21 @@ private fun Nature(profile: SpeciesProfile) {
     }
 }
 
+private val words = Species.entries.flatMap { it.label().split(' ') }
+
 @Composable
 private fun SpeciesGrid(species: Species, change: (Species) -> Unit) {
     val p = palette
     val shape = RoundedCornerShape(17.dp)
-    val labelStyle = type.labelSmall
     val gap = 5.dp
     val inset = 6.dp
     // Reserve four em for the widest single word. "Red panda" can wrap at its space.
-    val minWidth = with(LocalDensity.current) { labelStyle.fontSize.toDp() * 4 + inset * 2 }
+    val minWidth = with(LocalDensity.current) { type.labelSmall.fontSize.toDp() * 4 + inset * 2 }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val columns = ((maxWidth + gap) / (minWidth + gap)).toInt().coerceIn(1, 5)
         val pitch = (maxWidth + gap) / columns
+        // And no word is ever broken in two, however little is left for it.
+        val labelStyle = shrunk(words, type.labelSmall, pitch - gap - inset * 2)
         Column(
             Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,

@@ -27,6 +27,9 @@ fun KidSummary.portrait() =
 fun WidgetSnapshot.portrait() =
     Portrait(species, coat, stage, mood, if (isSleeping) Pose.sleep else pose, equippedAccessory)
 
+/** For a small picture in the middle of a page, which has no ceiling to hang a perch from. */
+internal fun Portrait.awake() = if (pose == Pose.sleep) copy(pose = Pose.idle) else this
+
 internal class SpeciesTraits(val kid: Portrait) {
     val species = kid.species
     val stage = kid.stage
@@ -62,6 +65,10 @@ internal class SpeciesTraits(val kid: Portrait) {
     // Cool coats go muddy under a brown shadow, so they lean toward their own darker tone.
     private val shade = if (species.ordinal >= Species.bat.ordinal) tint(dark, P.dusk, .3f) else P.crust
     val fur = wash(tint(face, P.icing, .24f), tint(face, shade, .14f), -70f, 76f)
+    /** The same light on a body that lies down, from its back to the floor. */
+    val pelt = wash(tint(face, P.icing, .24f), tint(face, shade, .16f), 208f, 306f)
+    /** A lid is the colour of the fur around the eye, a little lighter. */
+    val lid = if (species == Species.panda) dark else if (species == Species.bat || species == Species.penguin) tint(face, P.milk, .86f) else tint(tint(face, P.icing, .16f), shade, .05f)
     val velvet = wash(tint(dark, P.icing, .16f), dark, -22f, 50f)
     val fleece = wash(P.icing, P.milk, -25f, 73f)
 
@@ -76,6 +83,8 @@ internal class SpeciesTraits(val kid: Portrait) {
     val marking = tint(face, dark, .55f)
     val scales = wash(tint(face, P.icing, .2f), tint(face, dark, .26f), 205f, 312f)
     val coils = Coils(stage)
+    /** A long tail brought round to the front, from the middle of a lap. */
+    val armful = ribbon(74f, 22f, 15f, 50f, 19f, 24f, 18f, 7f, 28f, -14f, -9f, 25f, -37f, -29f, 16f, -45f, -47f, 5f)
     val chin =
         when (stage) {
             Stage.egg -> 0f

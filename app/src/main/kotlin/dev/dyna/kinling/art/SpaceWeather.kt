@@ -65,9 +65,19 @@ enum class RoomProp(val deed: String, val left: Float, val top: Float, val right
         /**
          * The one at a place in [room], or null for the kid, who stands in front of everything, and for plain wall and
          * floor. [kid] is how tall it is for the room: one, or less in a wide window that shows only a strip of the walls.
+         * One that is up and about is wherever [middle], [half], [top] and [bottom] say.
          */
-        fun at(room: Room, x: Float, y: Float, kid: Float = 1f): RoomProp? {
-            if (abs(x - 300f) < 112f * kid && y > 225f - 121f * kid) return null
+        fun at(
+            room: Room,
+            x: Float,
+            y: Float,
+            kid: Float = 1f,
+            middle: Float = 300f,
+            half: Float = 112f * kid,
+            top: Float = 225f - 121f * kid,
+            bottom: Float = Float.MAX_VALUE,
+        ): RoomProp? {
+            if (abs(x - middle) < half && y > top && y < bottom) return null
             return within(room).firstOrNull { x in it.left..it.right && y in it.top..it.bottom }
         }
     }
@@ -102,8 +112,19 @@ class RoomImpulse {
         burstX[next] = x
         burstY[next] = y
         next = (next + 1) % BURSTS
+        lastX = x
+        lastY = y
+        last = prop.ordinal
         taps++
     }
+
+    private var last = -1
+    /** Where the last tap was, and how long ago, for whoever turns round to see what that was. */
+    internal var lastX = 0f
+        private set
+    internal var lastY = 0f
+        private set
+    internal val lastAge get() = if (last < 0) LASTS else age(RoomProp.entries[last])
 
     /** Called with the time of every frame, before anything below is asked. */
     fun settle(time: Float) {

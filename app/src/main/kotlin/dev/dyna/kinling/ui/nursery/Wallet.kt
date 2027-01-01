@@ -10,6 +10,7 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import dev.dyna.kinling.art.*
 import dev.dyna.kinling.audio.Cue
@@ -68,7 +69,7 @@ internal fun CoinPill(home: Family) {
 
 /** When this animal is up, and how it likes to get clean. */
 @Composable
-internal fun RhythmChip(profile: SpeciesProfile, modifier: Modifier = Modifier) {
+internal fun RhythmChip(profile: SpeciesProfile, modifier: Modifier = Modifier, style: TextStyle = type.labelSmall) {
     val p = palette
     Row(
         modifier.background(p.card, CircleShape)
@@ -80,7 +81,7 @@ internal fun RhythmChip(profile: SpeciesProfile, modifier: Modifier = Modifier) 
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Doodle(profile.sleepSchedule.motif, Modifier.size(18.dp))
-        Text(profile.sleepSchedule.title, style = type.labelSmall, modifier = Modifier.clearAndSetSemantics {})
+        Text(profile.sleepSchedule.title, style = style, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
         Doodle(profile.bathStyle.motif, Modifier.size(18.dp))
     }
 }

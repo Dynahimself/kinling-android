@@ -199,7 +199,7 @@ internal object CareNotifier {
         Canvas(photo).apply {
             drawColor(p.butter.toArgb())
             scale(1.34f, 1.34f, side / 2, side * if (portrait.stage < Stage.little_kid) .72f else .4f)
-            KinlingArt(portrait, p).draw(this, side, side)
+            KinlingArt(portrait, p).signature(this, side, side)
         }
         val round = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)

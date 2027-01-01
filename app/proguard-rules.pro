@@ -24,3 +24,6 @@
 
 # The weather a family picked comes back by name, in the app and on the home screen.
 -keep enum dev.dyna.kinling.art.SpaceWeather { *; }
+
+# What a kid is up to, by name, in case anybody ever writes that down.
+-keep enum dev.dyna.kinling.art.HangoutActivity,dev.dyna.kinling.art.EggPlay { *; }

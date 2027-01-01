@@ -41,9 +41,10 @@ object WidgetRenderer {
         val label=p.butter.toArgb()
         val divider=if(wide) minOf(w*.49f,h*1.15f) else w
         val artHeight=if(wide) h-6 else h*.64f
+        val air=if(wide) 0f else 9f
         canvas.save()
-        canvas.translate(0f,if(wide) 0f else 9f)
-        KinlingArt(image,p).draw(canvas,divider,artHeight)
+        canvas.translate(0f,air)
+        KinlingArt(image,p).signature(canvas,divider,artHeight,air)
         canvas.restore()
         with(brush) {
             c=canvas

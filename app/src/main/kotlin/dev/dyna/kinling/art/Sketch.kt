@@ -182,6 +182,11 @@ internal open class Sketch(val p: Palette, scene: Boolean = false) {
     fun stroke(d: String, color: Int, weight: Float = 3f) =
         c.drawPath(outline(d), brush(color, weight))
 
+    fun stroke(path: Path, color: Int, weight: Float) = c.drawPath(path, brush(color, weight))
+
+    /** The same stroke somewhere else. */
+    fun stroke(d: String, x: Float, y: Float, color: Int, weight: Float) = at(x, y) { stroke(d, color, weight) }
+
     /** The same stroke, lowered to [y]. Saves a canvas transform for a single line. */
     fun stroke(d: String, y: Float, color: Int, weight: Float) = at(0f, y) { stroke(d, color, weight) }
 

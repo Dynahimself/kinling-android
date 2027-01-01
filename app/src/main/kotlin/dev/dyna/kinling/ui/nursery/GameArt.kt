@@ -166,7 +166,9 @@ internal class GameArt(kid: KidSummary, p: Palette, letters: Typeface?) : Sketch
             val x = r.hideX(r.spot) - (if (r.spot == 0) 12f else if (r.spot == 2) -12f else 0f) + hide
             val y = 98f + (1 - out) * 30f
             at(x, 206f, 1.9f) { oval(0f, 0f, 48f, 48f, P.icing, shader = halo) }
-            at(x - 100f, y) { (if (glad) cheer else peek).draw(c, 200f, 200f, t) }
+            at(x - 100f, y) {
+                if (glad) cheer.draw(c, 200f, 200f, t, act = Act.CHEER) else peek.draw(c, 200f, 200f, t, act = Act.PEEK)
+            }
         }
         val breeze = if (r.still) 0f else sin(t * 1.3f) * 2.4f
         drape(16f + left * 116f, 170f - middle * 66f, breeze + r.gaps[0].speed * 1.6f - r.gaps[1].speed * 1.3f)
@@ -254,9 +256,10 @@ internal class GameArt(kid: KidSummary, p: Palette, letters: Typeface?) : Sketch
             shape("M-10,-6 L0,0 L-10,6Z", P.coral, rim, 2.2f)
         }
         // Watches the block it's about to be proud of.
-        val art = if (r.toppled || r.finished || r.juice.flash > 0f) cheer else watch
+        val glad = r.toppled || r.finished || r.juice.flash > 0f
+        val art = if (glad) cheer else watch
         art.look((r.blockX - 38f) / 190f, -.75f)
-        at(Yard.KID_X, Yard.KID_Y) { art.draw(c, Yard.KID, Yard.KID, t) }
+        at(Yard.KID_X, Yard.KID_Y) { art.draw(c, Yard.KID, Yard.KID, t, act = if (glad) Act.CHEER else Act.FOLLOW) }
         if (r.toppled) {
             for (i in 0..r.caught) at(r.tumbleX[i], r.tumbleY[i], angle = r.tumbleAngle[i]) { wood(i) }
             return
@@ -353,9 +356,10 @@ internal class GameArt(kid: KidSummary, p: Palette, letters: Typeface?) : Sketch
                 shape("M-3,-20 L-13,-99 L13,-99 L3,-20Z", fade(P.icing, (warm * 150).toInt().coerceAtMost(255)), shader = aura)
             }
         }
-        val art = if (r.finished && r.score > 0 || r.streak >= 4) cheer else watch
+        val glad = r.finished && r.score > 0 || r.streak >= 4
+        val art = if (glad) cheer else watch
         art.look(r.gazeX.value, r.gazeY.value)
-        at(102f, 178f) { art.draw(c, 136f, 136f, t) }
+        at(102f, 178f) { art.draw(c, 136f, 136f, t, act = if (glad) Act.CHEER else if (r.reaching) Act.SNATCH else Act.FOLLOW) }
         for (i in 0..5) {
             val size = r.starSize(i)
             if (size <= .02f) continue

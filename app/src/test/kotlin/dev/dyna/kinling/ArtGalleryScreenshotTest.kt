@@ -102,7 +102,9 @@ class ArtGalleryScreenshotTest : TidyLooper() {
                 }
             }
         bitmap.recycle()
-        check(escaped.isEmpty()) { "${escaped.size} out of bounds: ${escaped.take(5)}" }
+        check(escaped.isEmpty()) {
+            "${escaped.size} out of bounds: ${escaped.groupingBy { (kid) -> "${kid.species} ${kid.stage} ${kid.pose}" }.eachCount()}, like ${escaped.take(3)}"
+        }
     }
 
     /** A drawer never shows two options with the same picture, and none falls back to the plain smile. */

@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import dev.dyna.kinling.art.*
 import dev.dyna.kinling.audio.Cue
+import dev.dyna.kinling.data.title
 import dev.dyna.kinling.net.*
 import dev.dyna.kinling.ui.*
 import dev.dyna.kinling.ui.connect.Avatar
@@ -144,7 +145,8 @@ private class Finger {
     var down = false
     var x = 0f
     var y = 0f
-    var kid = 1f
+    /** What was under it when it came down. The kid, who is in front of everything, may have walked on since. */
+    var prop: RoomProp? = null
 }
 
 @Composable
@@ -189,15 +191,38 @@ private fun StageView(home: Family,kid: KidSummary,height: Dp,time: Daylight,cov
         home.thinking -> kid.portrait().copy(pose=home.pending?.pose ?: Pose.think)
         else -> kid.portrait()
     }
+    // Somebody's care is worth a few seconds before the kid goes back to its own things.
+    var cared by remember(kid.id) { mutableStateOf(false) }
+    val before = remember(kid.id) { arrayOf(kid.pose) }
+    LaunchedEffect(kid.id,home.thinking,kid.pose) {
+        if (home.thinking) cared = true
+        else if (cared || before[0]!=kid.pose) {
+            before[0] = kid.pose
+            cared = true
+            delay(4600)
+            cared = false
+        }
+    }
+    val held = pet || home.thinking || cared
+    // Only a lively room has somebody walking about in it. In the others the kid stands still and looks at you.
+    val hangout = if (motion==Motion.LIVELY) remember(kid.id,kid.species,kid.stage) {
+        Hangout(kid.species,kid.stage,kid.id.hashCode()).apply { mind(current,time,portrait,held) }
+    } else null
+    SideEffect { hangout?.mind(current,time,portrait,held) }
     Paper {
-        Box(Modifier.fillMaxWidth().height(height)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().height(height)) {
             // The click decides what it was for. All the finger does is say where.
-            Playroom(current,time,portrait,Modifier.fillMaxSize().pointerInput(Unit) {
+            Playroom(current,time,portrait,Modifier.fillMaxSize().pointerInput(current,hangout) {
                 awaitEachGesture {
                     val at = awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial).position
-                    finger.x = RoomArt.across(at.x,size.width.toFloat(),size.height.toFloat())
-                    finger.y = RoomArt.down(at.y,size.width.toFloat(),size.height.toFloat())
-                    finger.kid = RoomArt.kid(size.width.toFloat(),size.height.toFloat())
+                    val w = size.width.toFloat()
+                    val h = size.height.toFloat()
+                    finger.x = RoomArt.across(at.x,w,h)
+                    finger.y = RoomArt.down(at.y,w,h)
+                    finger.prop = if (hangout==null) RoomProp.at(current,finger.x,finger.y,RoomArt.kid(w,h))
+                        else RoomProp.at(current,finger.x,finger.y,1f,RoomArt.across(hangout.middle,w,h),
+                            RoomArt.across(hangout.middle+hangout.half,w,h)-RoomArt.across(hangout.middle,w,h),
+                            RoomArt.down(hangout.top,w,h),RoomArt.down(hangout.bottom,w,h))
                     finger.down = true
                     try {
                         do { val event = awaitPointerEvent(PointerEventPass.Final) } while (event.changes.any { it.pressed })
@@ -206,25 +231,45 @@ private fun StageView(home: Family,kid: KidSummary,height: Dp,time: Daylight,cov
             }.semantics {
                 customActions = RoomProp.within(current).map { CustomAccessibilityAction(it.deed) { play(it); true } }
             }.clickable(role=Role.Button,onClickLabel="Pet ${kid.name}") {
-                val prop = if(finger.down) RoomProp.at(current,finger.x,finger.y,finger.kid) else null
+                val prop = finger.prop.takeIf { finger.down }
                 if (prop != null) play(prop,finger.x,finger.y)
                 else {
                     said = null
                     pats++
                     home.sound(if(pats%2==1) Cue.Chime else Cue.Giggle)
                 }
-            }, weather=store.weather,impulse=impulse,covered=covered)
+            }, weather=store.weather,impulse=impulse,covered=covered,hangout=hangout)
             val word = said
             Tag(word?.first ?: if(pet) "Hee hee!" else if(kid.isSleeping) "Asleep" else kid.mood.label(),
                 p.card,word?.second ?: if (kid.isSleeping) "moon" else "heart",Modifier.padding(10.dp))
-            Tag(home.status(),if(home.connection==Connection.Live) p.sage else p.peach,
-                modifier=Modifier.align(Alignment.BottomStart).padding(9.dp))
-            kid.speciesProfile?.let { RhythmChip(it,Modifier.align(Alignment.BottomEnd).padding(9.dp)) }
+            SmallPrint(home,kid,hangout,maxWidth-18.dp,Modifier.align(Alignment.BottomCenter).padding(horizontal=9.dp,vertical=6.dp))
             Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(46.dp).clip(CircleShape).background(p.butter)
                 .clickable(enabled=!home.busy,role=Role.Button) { home.error=null; home.panel=Panel.Clothes }
                 .semantics { contentDescription="Wardrobe" },contentAlignment=Alignment.Center) { Doodle("crown") }
         }
         RoomStrip(home,current,::say)
+    }
+}
+
+/** Along the floor: what the kid is up to, as long as we'd know if that were different, and when its kind is awake. */
+@Composable
+private fun SmallPrint(home: Family,kid: KidSummary,hangout: Hangout?,room: Dp,modifier: Modifier) {
+    val p = palette
+    val live = home.connection==Connection.Live
+    val profile = kid.speciesProfile
+    // Measured with the longest it will ever say, or the letters would change size with every new idea.
+    val words = remember(hangout,profile) { (hangout?.vocabulary ?: listOf("Reconnecting")).map { it+profile?.sleepSchedule?.title.orEmpty() } }
+    val style = shrunk(words,type.labelSmall,room-(33.dp+if(profile!=null) 70.dp else 0.dp))
+    Row(modifier.fillMaxWidth(),Arrangement.SpaceBetween,Alignment.CenterVertically) {
+        Row(Modifier.background(if(live) p.sage else p.peach,CircleShape).padding(horizontal=9.dp,vertical=4.dp)
+            .semantics(mergeDescendants=true) {
+                contentDescription = if(live && hangout!=null) "${home.status()}. ${kid.name}: ${hangout.caption}" else home.status()
+            },Arrangement.spacedBy(5.dp),Alignment.CenterVertically) {
+            if (live && hangout!=null) Box(Modifier.size(7.dp).background(p.primary,CircleShape))
+            Text(if(live && hangout!=null) hangout.caption else home.status(),style=style,
+                color=p.legible(p.ink,if(live) p.sage else p.peach),maxLines=1)
+        }
+        if (profile!=null) RhythmChip(profile,style=style)
     }
 }
 

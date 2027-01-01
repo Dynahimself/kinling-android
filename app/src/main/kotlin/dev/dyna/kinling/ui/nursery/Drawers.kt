@@ -17,6 +17,7 @@ import dev.dyna.kinling.net.*
 import dev.dyna.kinling.ui.*
 import dev.dyna.kinling.ui.scrapbook.*
 import dev.dyna.kinling.ui.theme.*
+import kotlinx.coroutines.delay
 
 @Composable
 internal fun NurseryOverlay(home: Family, kid: KidSummary,wide: Boolean) {
@@ -33,7 +34,7 @@ internal fun NurseryOverlay(home: Family, kid: KidSummary,wide: Boolean) {
     when {
         up!=null -> Sheet(if(up.previousStage==Stage.egg) "Hello, little one!" else "A big little day", "star", wide, ::close,true) {
             Box(Modifier.fillMaxWidth().background(Brush.radialGradient(listOf(p.butter,p.paper))), contentAlignment=Alignment.Center) {
-                Kinling(kid.portrait().copy(mood=Mood.proud,pose=Pose.wave),Modifier.size(208.dp))
+                Kinling(kid.portrait().copy(mood=Mood.proud,pose=Pose.wave),Modifier.size(208.dp),act=Act.CHEER)
                 Doodle("star",Modifier.align(Alignment.TopEnd).padding(14.dp).size(39.dp))
                 Doodle("heart",Modifier.align(Alignment.BottomStart).padding(21.dp).size(37.dp))
             }
@@ -193,8 +194,17 @@ private fun Wardrobe(home: Family,kid: KidSummary) {
     var gear by remember { mutableStateOf(kid.equippedAccessory) }
     val choices=kid.unlockedAccessories+Accessory.none
     val p=palette
+    // In front of the mirror: pleased with whatever is new, and then showing off in it.
+    var pleased by remember { mutableStateOf(false) }
+    LaunchedEffect(coat,gear) {
+        if (pleased || coat!=kid.coat || gear!=kid.equippedAccessory) {
+            pleased=true
+            delay(1900)
+            pleased=false
+        }
+    }
     Box(Modifier.fillMaxWidth().background(p.sky,RoundedCornerShape(24.dp)),contentAlignment=Alignment.Center) {
-        Kinling(kid.portrait().copy(coat=coat,accessory=gear),Modifier.size(158.dp))
+        Kinling(kid.portrait().copy(coat=coat,accessory=gear),Modifier.size(158.dp),act=if(pleased) Act.CHEER else Act.SHOW)
     }
     Field("Name",name,"A little name") { if(it.length<=20) name=it }
     Text("Coat",style=type.titleMedium)
@@ -214,7 +224,7 @@ private fun Wardrobe(home: Family,kid: KidSummary) {
     val locked=Accessory.entries.filterNot { it in choices }
     if (locked.isNotEmpty()) Text("Still growing into…",style=type.titleLarge)
     for(a in locked) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-        Kinling(kid.portrait().copy(stage=Stage.toddler,accessory=a),Modifier.size(60.dp),frozen)
+        Kinling(kid.portrait().copy(stage=Stage.toddler,pose=Pose.idle,accessory=a),Modifier.size(60.dp),frozen)
         Column {
             Text(a.label(),style=type.labelMedium)
             Text(home.catalog.hints[a.name].orEmpty(),style=type.bodyMedium,color=p.quiet)

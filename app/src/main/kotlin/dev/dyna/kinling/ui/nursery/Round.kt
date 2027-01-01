@@ -395,6 +395,8 @@ internal class Round(val game: Game, motion: Motion = Motion.LIVELY, seed: Int =
     private val westward = random.nextBoolean()
     private var trail = 0f
     private var lastCatch = -9f
+    /** A star has only just come down, and there's a paw up in the air for it. */
+    val reaching get() = !still && time - lastCatch < .6f
     /** Where the kid is looking, from -1 to 1 each way. */
     val gazeX = Bounce(90f, 13f)
     val gazeY = Bounce(90f, 13f)

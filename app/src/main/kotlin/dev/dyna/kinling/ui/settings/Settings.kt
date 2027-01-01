@@ -198,7 +198,7 @@ private fun HouseSettings(home:Family,wide:Boolean,silence:()->Unit,time:Dayligh
                     }
                     Text("Our Kinlings",style=type.titleMedium)
                     for(kid in home.kids) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        Kinling(kid.portrait(),Modifier.size(55.dp),frozen)
+                        Kinling(kid.portrait().awake(),Modifier.size(55.dp),frozen)
                         Text(kid.name,style=type.titleMedium,modifier=Modifier.weight(1f))
                         Pill("Archive",false,enabled=!home.busy,compact=true) {
                             home.error=null
@@ -249,7 +249,7 @@ private fun HouseSettings(home:Family,wide:Boolean,silence:()->Unit,time:Dayligh
         removal?.let { kid ->
             Sheet(if(confirm) "One last check" else "Archive ${kid.name}?","heart",wide,
                 ::close,true) {
-                Kinling(kid.portrait(),Modifier.size(124.dp).align(Alignment.CenterHorizontally),frozen)
+                Kinling(kid.portrait().awake(),Modifier.size(124.dp).align(Alignment.CenterHorizontally),frozen)
                 Text(if(confirm) "Remove ${kid.name} from everyone’s nursery? You can’t undo this here."
                     else "This affects both parents. You’ll lose access to ${kid.name} and their scrapbook.",style=type.bodyLarge)
                 Feedback(home.error)

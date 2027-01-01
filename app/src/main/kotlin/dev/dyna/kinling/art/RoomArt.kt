@@ -7,11 +7,18 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -67,7 +74,8 @@ internal fun roomLight(): Daylight {
 
 /**
  * A kid at home. The room lives on its own clock unless it is given one, and stands still while it is [covered] or out
- * of sight. With a [clock] that never moves it is a picture, painted once.
+ * of sight. With a [clock] that never moves it is a picture, painted once. With a [hangout] the kid has the whole room
+ * to itself, and without one it stands in the middle of it.
  */
 @Composable
 fun Playroom(
@@ -79,11 +87,13 @@ fun Playroom(
     weather: SpaceWeather = SpaceWeather.BREEZY,
     impulse: RoomImpulse? = null,
     covered: Boolean = false,
+    hangout: Hangout? = null,
+    act: Act = Act.POSE,
 ) {
     val p = palette
     val art = remember(room, light, p, weather) { RoomArt(room, light, p, weather) }
     var onScreen by remember { mutableStateOf(true) }
-    val time = clock ?: roomClock(onScreen && !covered, impulse)
+    val time = clock ?: roomClock(onScreen && !covered, impulse, hangout)
     val placement =
         if (clock != null) modifier
         else modifier.onGloballyPositioned { onScreen = it.isAttached && !it.boundsInWindow().isEmpty }
@@ -93,17 +103,40 @@ fun Playroom(
             if (clock === frozen) art.drawOnce(canvas, size.width, size.height)
             else art.draw(canvas, size.width, size.height, time.floatValue, impulse)
         }
-        Kinling(
-            kid,
-            Modifier.fillMaxHeight(.88f)
-                .fillMaxWidth()
-                .padding(top = 12.dp),
-            time,
-        )
+        val painter = remember(kid, p) { KinlingArt(kid, p) }
+        val description = kid.description()
+        if (hangout == null) Canvas(Modifier.matchParentSize().semantics { contentDescription = description }) {
+            // A little air over its head and under its feet. A perch still hangs from the ceiling.
+            val air = .06f * size.height + 12.dp.toPx()
+            translate(top = air) {
+                painter.draw(drawContext.canvas.nativeCanvas, size.width, .88f * size.height - 12.dp.toPx(), time.floatValue, act = act, above = air)
+            }
+        }
+        else {
+            val density = LocalDensity.current
+            val floor = remember { Floor() }
+            fun Hangout.stage() = with(density) { stage(floor.size.width.toFloat(), floor.size.height.toFloat(), 12.dp.toPx(), 38.dp.toPx()) }
+            // Whoever has just hatched or grown is somebody new, in a room that is as large as it was and won't say so again.
+            SideEffect { hangout.stage() }
+            // How much floor there is has to be known before anybody can go anywhere, so that isn't left to the drawing.
+            Canvas(Modifier.matchParentSize().onSizeChanged {
+                floor.size = it
+                hangout.stage()
+            }.clipToBounds().graphicsLayer().semantics { contentDescription = description }) {
+                val now = time.floatValue
+                hangout.settle(now, impulse)
+                painter.draw(drawContext.canvas.nativeCanvas, hangout.rig, hangout.x, hangout.y, hangout.size, now)
+            }
+        }
         if (art.closer) Canvas(Modifier.matchParentSize().graphicsLayer()) {
             art.drawNear(drawContext.canvas.nativeCanvas, size.width, size.height, time.floatValue)
         }
     }
+}
+
+/** How large the picture turned out last. Nobody composes because of it. */
+private class Floor {
+    var size = IntSize.Zero
 }
 
 /**
@@ -189,7 +222,7 @@ class RoomArt(room: Room, light: Daylight, palette: Palette, weather: SpaceWeath
     }
 
     companion object {
-        private fun zoom(width: Float, height: Float) = maxOf(height / 450, width / 940)
+        internal fun zoom(width: Float, height: Float) = maxOf(height / 450, width / 940)
 
         /** From a place on the picture to the room's own units, which is how a finger finds the teapot. */
         fun across(x: Float, width: Float, height: Float) = 300 + (x - width / 2) / zoom(width, height)
