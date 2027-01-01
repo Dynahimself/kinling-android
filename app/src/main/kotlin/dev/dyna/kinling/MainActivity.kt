@@ -1,15 +1,17 @@
 package dev.dyna.kinling
 
 import android.content.*
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import androidx.compose.runtime.*
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.core.view.WindowCompat
+import androidx.compose.ui.graphics.toArgb
 import dev.dyna.kinling.audio.PcmPlayer
 import dev.dyna.kinling.notify.CareNotifier
 import dev.dyna.kinling.ui.KinlingRoot
+import dev.dyna.kinling.ui.theme.palette
 
 class MainActivity : ComponentActivity() {
     private var kidLink by mutableStateOf<String?>(null)
@@ -19,11 +21,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The theme turns the icons of the bars to suit whatever it is wearing.
         enableEdgeToEdge()
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = true
-            isAppearanceLightNavigationBars = true
-        }
+        window.setBackgroundDrawable(ColorDrawable(store.theme.palette().paper.toArgb()))
         kidLink = intent.getStringExtra("kid")
         setContent {
             KinlingRoot(store, player, arcade, kidLink) {

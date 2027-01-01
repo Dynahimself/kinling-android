@@ -40,12 +40,20 @@ import kotlinx.coroutines.delay
 
 /** What the run on the card brought home, if anything. */
 @Immutable
-internal class Prize(val coins: Int, val household: String, val full: Boolean, val connected: Boolean)
+internal class Prize(val coins: Int, val household: String, val full: Boolean, val connected: Boolean, val kid: String?)
+
+/** The nursery next door and who is in it, for games that are played in a house. */
+@Immutable
+internal class Nest(val kid: String?, val visit: () -> Unit) {
+    /** A name of any length has to fit on one key. */
+    val label = if (kid != null && kid.length <= 12) "VISIT ${kid.uppercase()}" else "VISIT THE NURSERY"
+}
 
 /** How much of the gilt goes into the ground under anything about coins. */
 internal const val GOLDEN = .34f
 
 internal val LocalPrize = compositionLocalOf<Prize?> { null }
+internal val LocalNest = compositionLocalOf<Nest?> { null }
 
 @Composable
 fun GameOverCard(report: RunReport, onPlayAgain: () -> Unit, onReplay: () -> Unit, onInspect: () -> Unit,
@@ -202,6 +210,8 @@ internal fun ResultCard(headline: String, report: Any, score: Long, best: Long, 
             StatGrid(Modifier.padding(top = 18.dp), stats, act = if (lively) act else null)
             SeedChip(seedCode, onCopied, Modifier.fillMaxWidth().padding(top = 16.dp))
             KeyButton("PLAY AGAIN", onPlayAgain, Modifier.fillMaxWidth().padding(top = 14.dp), KeyTone.PRIMARY, height = 54.dp)
+            // What a run earns is for somebody, and this is the way to them.
+            LocalNest.current?.let { KeyButton(it.label, it.visit, Modifier.fillMaxWidth().padding(top = 10.dp), icon = Glyph.HUB) }
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 KeyButton("REPLAY SEED", onReplay, Modifier.weight(1f))
                 KeyButton("INSPECT RUN", onInspect, Modifier.weight(1f))
@@ -246,6 +256,7 @@ private fun PrizeBadge(prize: Prize, report: Any, delayMs: Int) {
             } else {
                 Text("+${prize.coins} coins for ${prize.household}!", style = Type.heading, color = p.text)
                 if (!prize.connected) Text("They drop into the jar once you’re back online.", style = Type.label, color = p.text)
+                else if (prize.kid != null) Text("Spend them on ${prize.kid}, or let the jar fill.", style = Type.label, color = p.text)
             }
         }
     }
@@ -278,23 +289,28 @@ internal fun ModeChip(text: String, tint: Color) {
 fun StatGrid(modifier: Modifier = Modifier, stats: List<Pair<String, String>>, rowGap: Int = 12, columns: Int = 3,
     act: Animatable<Float, *>? = null) {
     val p = LocalPalette.current
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(rowGap.dp)) {
-        for ((y, row) in stats.chunked(columns).withIndex()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((x, stat) in row.withIndex()) {
-                    val (name, value) = stat
-                    Column(Modifier.weight(1f).then(if (act == null) Modifier else Modifier.graphicsLayer {
-                        val t = act.part(STATS_FROM + (y * columns + x) * 55f, 230f)
-                        alpha = if (t > 0f) 1f else 0f
-                        scaleX = backOut(t).coerceAtLeast(.02f)
-                        scaleY = scaleX
-                        transformOrigin = TransformOrigin(.2f, .5f)
-                    })) {
-                        Text(value, style = Type.stat, color = p.text, maxLines = 1)
-                        Text(name, style = Type.label, color = p.subtext, maxLines = 1)
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val gap = 8.dp
+        // On a small phone in large print the longest name sets the size of them all.
+        val names = shrunk(stats.map { it.first }, Type.label, (maxWidth - gap * (columns - 1)) / columns)
+        Column(verticalArrangement = Arrangement.spacedBy(rowGap.dp)) {
+            for ((y, row) in stats.chunked(columns).withIndex()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    for ((x, stat) in row.withIndex()) {
+                        val (name, value) = stat
+                        Column(Modifier.weight(1f).then(if (act == null) Modifier else Modifier.graphicsLayer {
+                            val t = act.part(STATS_FROM + (y * columns + x) * 55f, 230f)
+                            alpha = if (t > 0f) 1f else 0f
+                            scaleX = backOut(t).coerceAtLeast(.02f)
+                            scaleY = scaleX
+                            transformOrigin = TransformOrigin(.2f, .5f)
+                        })) {
+                            Text(value, style = Type.stat, color = p.text, maxLines = 1)
+                            Text(name, style = names, color = p.subtext, maxLines = 1)
+                        }
                     }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
-                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

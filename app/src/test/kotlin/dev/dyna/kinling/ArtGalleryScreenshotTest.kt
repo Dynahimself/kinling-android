@@ -24,44 +24,46 @@ internal fun Bitmap.save(name: String) {
     recycle()
 }
 
+/** A contact sheet: [cell] paints the picture and names it. */
+internal fun grid(
+    name: String,
+    cols: Int = 5,
+    rows: Int = 2,
+    width: Int = 348,
+    height: Int = 394,
+    count: Int = cols * rows,
+    page: Palette = Storybook,
+    cell: Canvas.(Int) -> String,
+) {
+    val sheet = Bitmap.createBitmap(cols * width, rows * height, Bitmap.Config.ARGB_8888)
+    val c = Canvas(sheet)
+    val paint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 21f
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+        }
+    c.drawColor(page.paper.toArgb())
+    repeat(count) { i ->
+        c.save()
+        c.translate((i % cols) * width.toFloat(), (i / cols) * height.toFloat())
+        paint.color = page.tints[(i * 5) % 6].copy(alpha = .55f).toArgb()
+        c.drawRoundRect(5f, 5f, width - 5f, height - 5f, 32f, 32f, paint)
+        c.save()
+        c.clipRect(5, 5, width - 5, height - 45)
+        val title = c.cell(i)
+        c.restore()
+        paint.color = page.ink.toArgb()
+        c.drawText(title.replace('_', ' '), width * .5f, height - 19f, paint)
+        c.restore()
+    }
+    sheet.save(name)
+}
+
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = android.app.Application::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ArtGalleryScreenshotTest : TidyLooper() {
-    private fun grid(
-        name: String,
-        cols: Int = 5,
-        rows: Int = 2,
-        width: Int = 348,
-        height: Int = 394,
-        count: Int = cols * rows,
-        cell: Canvas.(Int) -> String,
-    ) {
-        val sheet = Bitmap.createBitmap(cols * width, rows * height, Bitmap.Config.ARGB_8888)
-        val c = Canvas(sheet)
-        val paint =
-            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                textSize = 21f
-                textAlign = Paint.Align.CENTER
-                typeface = Typeface.DEFAULT_BOLD
-            }
-        c.drawColor(Storybook.paper.toArgb())
-        repeat(count) { i ->
-            c.save()
-            c.translate((i % cols) * width.toFloat(), (i / cols) * height.toFloat())
-            paint.color = Storybook.tints[(i * 5) % 6].copy(alpha = .55f).toArgb()
-            c.drawRoundRect(5f, 5f, width - 5f, height - 5f, 32f, 32f, paint)
-            c.save()
-            c.clipRect(5, 5, width - 5, height - 45)
-            val title = c.cell(i)
-            c.restore()
-            paint.color = Storybook.ink.toArgb()
-            c.drawText(title.replace('_', ' '), width * .5f, height - 19f, paint)
-            c.restore()
-        }
-        sheet.save(name)
-    }
-
     /** Everyone in three mixes of coat, mood, gear and pose, and the newcomers in every pose with every accessory. */
     @Test
     fun portraitsStayInsideTheWidgetFrame() {

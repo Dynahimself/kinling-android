@@ -30,7 +30,10 @@ internal class Family(
     fun affords(option: ActivityOption) = coins.let { it == null || option.cost <= it }
 
     var tab by mutableStateOf(Tab.Nursery)
-    /** The page of the puzzle arcade that has the whole window, or null while everyone is in the house. */
+    /**
+     * The page of the puzzle arcade that the Games tab is open on, or null for its hub. It stays where it is while another
+     * tab is looked at, so a board that was left is the first thing Games shows again.
+     */
     var arcade by mutableStateOf<ArcadePage?>(null)
         private set
     /** The page of the arcade that somebody left to change its settings. Back leads there again. */
@@ -81,16 +84,21 @@ internal class Family(
     private var recount: Job? = null
     private var detailRequest: Job? = null
 
+    /** To any tab from anywhere. Pressing Games while it is open leads from a board or the lab to its hub. */
     fun navigate(to: Tab) {
+        interrupted = arcade.takeIf { tab == Tab.Games && to == Tab.Settings }
+        if (tab == Tab.Games && to == Tab.Games) arcade = null
         tab = to
-        arcade = null
-        interrupted = null
         error = null
         panel = null
         game = null
     }
 
-    fun enterHub() = navigate(Tab.Games)
+    /** To all the games, whatever Games was open on. */
+    fun enterHub() {
+        navigate(Tab.Games)
+        arcade = null
+    }
 
     /** Into the puzzle arcade, from its hub or back from its settings. */
     fun enterArcade(page: ArcadePage) {
@@ -98,11 +106,21 @@ internal class Family(
         arcade = page
     }
 
-    /** From the board or the lab straight to what changes it. [from] is the page in view, and Back is the way back to it. */
-    fun tuneArcade(from: ArcadePage) {
+    /** The arcade turns between its board and its lab by itself, and says which one is in view. */
+    fun turned(page: ArcadePage) {
+        if (arcade != null) arcade = page
+    }
+
+    /** From the board or the lab straight to what changes it. Back is the way back to it. */
+    fun tuneArcade() {
         navigate(Tab.Settings)
-        interrupted = from
         if (settingsPage == SettingsPage.Kinling) settingsPage = SettingsPage.Look
+    }
+
+    /** A run is over and its coins are in the jar. Home with them, and Games is back at its hub. */
+    fun bringHome() {
+        navigate(Tab.Nursery)
+        arcade = null
     }
 
     /** One step towards the nursery. */
@@ -154,7 +172,7 @@ internal class Family(
     /** Straight to everything that pays, which is always free. */
     fun playForCoins() {
         celebration = null
-        navigate(Tab.Games)
+        enterHub()
         sound(Cue.Drop)
     }
 

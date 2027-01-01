@@ -231,8 +231,9 @@ internal fun Sheet(title: String, icon: String, wide: Boolean, dismiss: () -> Un
         wide -> Alignment.CenterEnd
         else -> Alignment.BottomCenter
     }) {
-        Box(Modifier.matchParentSize().background(p.ink.copy(.41f)).pointerInput(Unit) { detectTapGestures { dismiss() } })
-        BoxWithConstraints(Modifier.padding(if(center) 18.dp else 0.dp).widthIn(max=if(game && wide) 790.dp else if(wide) 460.dp else 540.dp).fillMaxWidth()) {
+        Box(Modifier.matchParentSize().background(p.scrim).pointerInput(Unit) { detectTapGestures { dismiss() } })
+        // The shade covers the clock, the sheet itself stays below it.
+        BoxWithConstraints(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).padding(if(center) 18.dp else 0.dp).widthIn(max=if(game && wide) 790.dp else if(wide) 460.dp else 540.dp).fillMaxWidth()) {
             val shape = when {
                 center -> RoundedCornerShape(30.dp)
                 wide -> RoundedCornerShape(topStart=30.dp,bottomStart=30.dp)

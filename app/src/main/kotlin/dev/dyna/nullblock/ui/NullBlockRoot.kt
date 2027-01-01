@@ -8,7 +8,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -22,11 +21,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import dev.dyna.kinling.ui.Doodle
 import dev.dyna.nullblock.AppGraph
 import dev.dyna.nullblock.ArcadeBridge
 import dev.dyna.nullblock.NullBlockShell
@@ -44,11 +40,12 @@ import dev.dyna.nullblock.ui.crystal.CrystalNewRunSheet
 import dev.dyna.nullblock.ui.crystal.CrystalOverCard
 import dev.dyna.nullblock.ui.crystal.CrystalScreen
 import dev.dyna.nullblock.ui.game.FairnessPage
-import dev.dyna.nullblock.ui.game.GOLDEN
 import dev.dyna.nullblock.ui.game.GameOverCard
 import dev.dyna.nullblock.ui.game.GameScreen
 import dev.dyna.nullblock.ui.game.Kick
+import dev.dyna.nullblock.ui.game.LocalNest
 import dev.dyna.nullblock.ui.game.LocalPrize
+import dev.dyna.nullblock.ui.game.Nest
 import dev.dyna.nullblock.ui.game.LocalRunId
 import dev.dyna.nullblock.ui.game.NewRunSheet
 import dev.dyna.nullblock.ui.game.Prize
@@ -88,26 +85,29 @@ enum class OpenSheet { NONE, FAIRNESS, NEW_RUN }
 
 /**
  * The three games, their Telemetry Lab and everything that opens over them. With a [bridge] this is one room of a larger
- * house: the way out leads to its games hub, settings open in its own menu, and finished runs fill its jar. Without one
- * it stands alone, which is how the tests of the games themselves run it.
+ * house, whose tabs stay around it: the way out leads to its games hub, settings open in its own menu, and finished runs
+ * fill its jar. While something of the house has it [covered], no clock runs. Without a bridge it stands alone and brings
+ * its own tabs, which is how the tests of the games themselves run it.
  */
 @Composable
 fun NullBlockRoot(graph: AppGraph, initialTab: Tab = Tab.PLAY, lab: LabState = remember { LabState() },
     crystalLab: CrystalLabState = remember { CrystalLabState() }, wordLab: WordLabState = remember { WordLabState() },
-    bridge: ArcadeBridge? = null) = CompositionLocalProvider(LocalHouse provides (bridge?.kinlingTheme ?: LocalHouse.current)) {
+    bridge: ArcadeBridge? = null, covered: Boolean = false) = CompositionLocalProvider(LocalHouse provides (bridge?.kinlingTheme ?: LocalHouse.current)) {
     val settings by graph.settings.settings.collectAsState()
     val session = graph.session
     val crystals = graph.crystalSession
     val words = graph.wordSession
     val game = graph.games.game
+    val entry = rememberSaveable { initialTab }
     var tab by rememberSaveable { mutableStateOf(initialTab) }
     var sheet by rememberSaveable { mutableStateOf(OpenSheet.NONE) }
     // Settings can open the rules of any game without leaving the one being played.
     var rules by rememberSaveable { mutableStateOf(game) }
     val snackbar = remember { SnackbarHostState() }
 
-    val shown = game.takeIf { tab == Tab.PLAY && sheet == OpenSheet.NONE }
+    val shown = game.takeIf { tab == Tab.PLAY && sheet == OpenSheet.NONE && !covered }
     LaunchedEffect(graph, shown) { graph.show(shown) }
+    if (bridge != null) LaunchedEffect(bridge, tab) { bridge.onTurn(tab) }
     Notices(session, snackbar)
     Notices(crystals, snackbar)
     Notices(words, snackbar)
@@ -126,31 +126,42 @@ fun NullBlockRoot(graph: AppGraph, initialTab: Tab = Tab.PLAY, lab: LabState = r
 
     val tap = remember(graph) { { graph.tap() } }
 
-    NullBlockTheme(settings, tap) {
+    // In a house, the house turns the icons of the system bars.
+    NullBlockTheme(settings, tap, bars = bridge == null) {
         val p = LocalPalette.current
         // Back leads out the way one came in, and from anywhere else to the board first.
         BackHandler(tab != Tab.PLAY || bridge != null) {
-            if (bridge != null && (tab == Tab.PLAY || tab == initialTab)) bridge.onBackToHub() else tab = Tab.PLAY
+            if (bridge != null && (tab == Tab.PLAY || tab == entry)) bridge.onBackToHub() else tab = Tab.PLAY
         }
-        StageBox(Modifier.fillMaxSize().background(p.base)) {
+        StageBox(Modifier.fillMaxSize().background(p.base), hosted = bridge != null) {
             val ready = when (game) {
                 ActiveGame.BLOCK -> session.engine != null
                 ActiveGame.CRYSTAL -> crystals.engine != null
                 ActiveGame.WORDS -> words.engine != null
             }
-            if (!ready && tab == Tab.PLAY) {
+            val wide = LocalStage.current.wide
+            val turn = { next: Tab ->
+                if (next != tab && bridge == null) tap()
+                tab = next
+            }
+            val bar = bridge?.let { door -> @Composable { ArcadeBar(tab, door, turn, Modifier.padding(bottom = 6.dp)) } }
+            // Beside a board in a wide window there is a column for it. Everywhere else it lies along the top.
+            val beside = bar.takeIf { wide && tab == Tab.PLAY }
+            val frame: @Composable (Dp, @Composable () -> Unit) -> Unit = { most, page ->
+                if (bridge == null) Shell({ TabBar(tab, turn) }, most, page)
+                else Room({
+                    if (beside == null) Box(Modifier.padding(horizontal = 14.dp).padding(top = 6.dp)) { bar!!() }
+                }, most, page)
+            }
+            if (!ready && tab == Tab.PLAY && bridge == null) {
                 NullBlockShell()
             } else {
-                Shell({
-                    TabBar(tab, bridge) {
-                        if (it != tab) tap()
-                        if (it == Tab.SETTINGS && bridge != null) bridge.onOpenSettings(tab) else tab = it
-                    }
-                }, if (tab == Tab.PLAY) Dp.Unspecified else 780.dp) {
+                frame(if (tab == Tab.PLAY) Dp.Unspecified else 780.dp) { CompositionLocalProvider(LocalGameTop provides beside) {
                     val page = Modifier.turned(tab, game)
                     val seeds = { open(OpenSheet.FAIRNESS) }
                     val fresh = { open(OpenSheet.NEW_RUN) }
-                    when (tab) {
+                    if (!ready && tab == Tab.PLAY) NullBlockShell()
+                    else when (tab) {
                         Tab.PLAY -> CompositionLocalProvider(LocalRunId provides when (game) {
                             ActiveGame.BLOCK -> session.engine?.info?.runId
                             ActiveGame.CRYSTAL -> crystals.engine?.info?.runId
@@ -189,11 +200,12 @@ fun NullBlockRoot(graph: AppGraph, initialTab: Tab = Tab.PLAY, lab: LabState = r
                             graph.resetAll { ok -> if (ok) tell("Arcade stats deleted") }
                         }, page)
                     }
-                }
+                } }
             }
             val prize = graph.live(game).prize
             if (tab == Tab.PLAY) CompositionLocalProvider(LocalPrize provides if (prize == null || bridge == null) null
-                else Prize(prize, bridge.householdName, bridge.jarFull, bridge.connected)) { Results(graph, game) { run ->
+                else Prize(prize, bridge.householdName, bridge.jarFull, bridge.connected, bridge.kidName),
+                LocalNest provides bridge?.let { Nest(it.kidName, it.onVisitNursery) }) { Results(graph, game) { run ->
                 when (game) {
                     ActiveGame.BLOCK -> {
                         lab.view = LabView.RUNS
@@ -237,7 +249,7 @@ fun NullBlockRoot(graph: AppGraph, initialTab: Tab = Tab.PLAY, lab: LabState = r
                     }
                 }
             }
-            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 64.dp)) {
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (bridge == null) 64.dp else 12.dp)) {
                 Snackbar(it, containerColor = p.notice, contentColor = p.onNotice, shape = RoundedCornerShape(12.dp))
             }
         }
@@ -314,65 +326,21 @@ private fun resultsDelay(report: Any, hidden: Boolean, playingMs: () -> Int): In
     }
 }
 
-/** Along the bottom of a phone, down the left edge of a wide window. */
+/** Along the bottom of a phone, down the left edge of a wide window. Only where no house around the games has tabs already. */
 @Composable
-private fun TabBar(selected: Tab, bridge: ArcadeBridge?, onSelect: (Tab) -> Unit) {
+private fun TabBar(selected: Tab, onSelect: (Tab) -> Unit) {
     val p = LocalPalette.current
     if (LocalStage.current.wide) Column(Modifier.width(RAIL * LocalDensity.current.fontScale.coerceAtLeast(1f)).fillMaxHeight().background(p.card).selectableGroup(),
         Arrangement.spacedBy(6.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-        if (bridge != null) HubKey(bridge.onBackToHub, Modifier.fillMaxWidth().height(72.dp))
         for (tab in Tab.entries) TabKey(tab, tab == selected, onSelect, Modifier.fillMaxWidth().height(72.dp))
-        if (bridge != null) Coins(bridge, Modifier.padding(horizontal = 6.dp).fillMaxWidth())
     } else Row(Modifier.fillMaxWidth().background(p.card).navigationBarsPadding().height(56.dp).selectableGroup(),
         verticalAlignment = Alignment.CenterVertically) {
-        // With five things in the row, each gets the room its name needs.
-        if (bridge != null) HubKey(bridge.onBackToHub, Modifier.weight(HUB.length + 4f).fillMaxHeight())
-        for (tab in Tab.entries) TabKey(tab, tab == selected, onSelect, Modifier.weight(if (bridge == null) 1f else tab.name.length + 4f).fillMaxHeight())
-        if (bridge != null) Coins(bridge, Modifier.padding(end = 8.dp))
+        for (tab in Tab.entries) TabKey(tab, tab == selected, onSelect, Modifier.weight(1f).fillMaxHeight())
     }
 }
 
-private const val HUB = "GAMES"
 /** Wide enough for its longest name, and it grows with the print. */
 private val RAIL = 64.dp
-
-/** Out of the arcade, back to all the games. It is a door and not a page, so it is never the selected one. */
-@Composable
-private fun HubKey(onHub: () -> Unit, modifier: Modifier) {
-    val p = LocalPalette.current
-    val tap = LocalTap.current
-    Column(modifier.clickable(role = Role.Button, onClickLabel = "Back to all games") {
-        tap()
-        onHub()
-    }, Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-        GlyphIcon(Glyph.HUB, p.subtext, side = 20.dp)
-        Text(HUB, style = Type.tiny, color = p.subtext, maxLines = 1, softWrap = false)
-    }
-}
-
-/**
- * The family's jar, quietly. Only this reads it, so a co-parent's coins never touch the board. The coin sits before
- * its number in a row of tabs, and over it down a side, where the rail is too narrow for both.
- */
-@Composable
-private fun Coins(bridge: ArcadeBridge, modifier: Modifier = Modifier) {
-    val coins = bridge.householdCoins ?: return
-    val p = LocalPalette.current
-    val gold = p.wash(p.gilt, GOLDEN)
-    val told = Modifier.clearAndSetSemantics { contentDescription = "${grouped(coins.toLong())} coins in the jar" }
-    val amount: @Composable () -> Unit = {
-        Text(if (coins < 10_000) "$coins" else "${coins / 1000}k", style = Type.tiny, color = p.text, maxLines = 1, softWrap = false)
-    }
-    if (LocalStage.current.wide) Column(modifier.background(gold, RoundedCornerShape(14.dp)).padding(horizontal = 4.dp, vertical = 7.dp).then(told),
-        Arrangement.spacedBy(3.dp), Alignment.CenterHorizontally) {
-        Doodle("coin", Modifier.size(22.dp))
-        amount()
-    } else Row(modifier.background(gold, RoundedCornerShape(50)).padding(start = 5.dp, end = 8.dp, top = 4.dp, bottom = 4.dp).then(told),
-        Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
-        Doodle("coin", Modifier.size(18.dp))
-        amount()
-    }
-}
 
 private val tabHop = Kick(.34f, .42f, 640f)
 

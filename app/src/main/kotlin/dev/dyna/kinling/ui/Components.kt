@@ -30,6 +30,10 @@ fun Enum<*>.label() = name.lowercase().replace('_', ' ').replaceFirstChar { it.t
 fun Page(framed: Boolean = true, inset: Boolean = true, content: @Composable BoxScope.() -> Unit) {
     val p = palette
     val paper = remember(p) { Sketch(p) }
+    // At night the grain is a little dust in the light, and the flowers in the corners step back into the dark.
+    val grain = fade(p.ink.toArgb(), if (p.isDark) 11 else 14)
+    val ground = p.paper.toArgb()
+    fun faint(color: Int) = if (p.isDark) tint(color, ground, .52f) else color
     Box(Modifier.fillMaxSize().background(p.paper)) {
         Canvas(Modifier.matchParentSize().graphicsLayer()) {
             with(paper) {
@@ -42,7 +46,7 @@ fun Page(framed: Boolean = true, inset: Boolean = true, content: @Composable Box
                         for (i in 1..1800) {
                             val x = (i * i * 13 + i * 37) % (half * 2)
                             val y = (i * i * 23 + i * 17) % h
-                            dash(x, y, x + .68f, y + .1f, fade(ink, 14), .6f)
+                            dash(x, y, x + .68f, y + .1f, grain, .6f)
                         }
                     }
                     if (framed || size.width > size.height)
@@ -50,22 +54,22 @@ fun Page(framed: Boolean = true, inset: Boolean = true, content: @Composable Box
                             both {
                                 at(half, -6f, .75f) {
                                     if (candy) {
-                                        star(-28f, 44f, 1.29f, rose, -14f, ink)
-                                        heart(-58f, 64f, .86f, sky, 15f, ink)
+                                        star(-28f, 44f, 1.29f, faint(rose), -14f, rim)
+                                        heart(-58f, 64f, .86f, faint(sky), 15f, rim)
                                     } else {
-                                        stroke("M5,18 Q-34,20 -66,70", P.moss, 2.4f)
+                                        stroke("M5,18 Q-34,20 -66,70", faint(P.moss), 2.4f)
                                         for (i in 0..3) {
                                             leaf(
                                                 -i * 15f,
                                                 18f + i * 10,
                                                 .82f,
                                                 -70f + i * 14,
-                                                if (i % 2 == 0) P.grass else sage,
+                                                faint(if (i % 2 == 0) P.grass else sage),
                                             )
-                                            leaf(-i * 15f, 18f + i * 10, .77f, 164f - i * 11, sage)
+                                            leaf(-i * 15f, 18f + i * 10, .77f, 164f - i * 11, faint(sage))
                                         }
-                                        daisy(-26f, 37f, .94f)
-                                        daisy(-59f, 68f, .48f, rose)
+                                        daisy(-26f, 37f, .94f, faint(P.icing))
+                                        daisy(-59f, 68f, .48f, faint(rose))
                                     }
                                 }
                                 at(half, h, .8f, .8f) {
@@ -74,9 +78,9 @@ fun Page(framed: Boolean = true, inset: Boolean = true, content: @Composable Box
                                         4f,
                                         1.6f - i * .17f,
                                         -11f - i * 29,
-                                        sage,
+                                        faint(sage),
                                     )
-                                    daisy(-35f, -14f, 1.05f, peach)
+                                    daisy(-35f, -14f, 1.05f, faint(peach))
                                 }
                             }
                         }
@@ -105,9 +109,9 @@ fun Paper(
         }
     val shadow =
         when (p.shadowStyle) {
-            ShadowStyle.DieCut -> Modifier.offset(3.dp, 5.dp).background(p.edge, shape)
-            ShadowStyle.Paper -> Modifier.offset(y = 5.dp).background(p.edge.copy(.56f), shape)
-            ShadowStyle.Wash -> Modifier.rotate(-1.7f).background(p.edge.copy(.45f), shape)
+            ShadowStyle.DieCut -> Modifier.offset(3.dp, 5.dp).background(p.cast(1f), shape)
+            ShadowStyle.Paper -> Modifier.offset(y = 5.dp).background(p.cast(.56f), shape)
+            ShadowStyle.Wash -> Modifier.rotate(-1.7f).background(p.cast(.45f), shape)
         }
     Box(
         modifier.padding(
@@ -166,8 +170,8 @@ fun Pill(
 @Composable
 fun Continue(label: String, enabled: Boolean = true, onClick: () -> Unit) {
     val p = palette
-    val shape = RoundedCornerShape(if (p.theme == Theme.COTTAGE) 15.dp else 26.dp)
-    val bg = if (enabled) p.primary else p.sage
+    val shape = RoundedCornerShape(if (p.roomStyle == RoomStyle.Botanical) 15.dp else 26.dp)
+    val bg = if (enabled) p.primary else p.chosen
     Box(
         Modifier.fillMaxWidth()
             .heightIn(min = 53.dp)
@@ -433,10 +437,12 @@ internal fun String.hyphens() = replace("-", "-\u200b")
 @Composable
 internal fun <T> Cells(items: List<T>, least: Dp, cell: @Composable (T, Modifier) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val across = if (maxWidth / items.size < least * LocalDensity.current.fontScale) (items.size + 1) / 2 else items.size
+        val need = least * LocalDensity.current.fontScale
+        var across = items.size
+        while (across > 1 && maxWidth / across < need) across = (across + 1) / 2
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (row in items.chunked(across)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (item in row) cell(item, Modifier.weight(1f))
+            for (row in items.chunked(across)) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (item in row) cell(item, Modifier.weight(1f).fillMaxHeight())
                 if (row.size < across) Spacer(Modifier.weight((across - row.size).toFloat()))
             }
         }

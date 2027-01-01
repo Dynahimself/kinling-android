@@ -29,6 +29,9 @@ import dev.dyna.nullblock.ui.theme.NullBlockTheme
 import dev.dyna.nullblock.words.WordMode
 import dev.dyna.nullblock.ui.Tab as ArcadePage
 
+/** The run somebody left in the middle, the latest table first, or null when every board is empty or finished. */
+internal fun AppGraph.waiting() = (listOf(games.game) + ActiveGame.entries).firstOrNull { table(it).open }
+
 /** Everything there is to play. The puzzles are for parents, the mini-games for two, and all of it fills one jar. */
 @Composable
 internal fun GamesHub(home: Family, kid: KidSummary?, wide: Boolean) {
@@ -61,6 +64,7 @@ internal fun GamesHub(home: Family, kid: KidSummary?, wide: Boolean) {
             }
         else MiniGames(home, kid)
     }
+    val paused = graph.waiting()
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val split = wide && maxWidth >= 740.dp
         val spacing = Arrangement.spacedBy(12.dp)
@@ -72,17 +76,21 @@ internal fun GamesHub(home: Family, kid: KidSummary?, wide: Boolean) {
             verticalArrangement = spacing,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text("Games", style = type.headlineMedium)
-                    Text(
-                        if (home.coins == null) "A little break for everybody."
-                        else "Every round drops coins into our jar.",
-                        style = type.bodyMedium,
-                        color = palette.quiet,
-                    )
-                }
+                if (kid != null) Cheer(kid)
+                Text("Games", style = type.headlineMedium, modifier = Modifier.weight(1f).semantics { heading() })
                 CoinPill(home)
             }
+            Text(
+                when {
+                    kid == null && home.coins == null -> "A little break for everybody."
+                    kid == null -> "Every round drops coins into our jar."
+                    home.coins == null -> "${kid.name} is cheering for you."
+                    else -> "${kid.name} is cheering for you. Every round drops coins into our jar."
+                },
+                style = type.bodyMedium,
+                color = palette.quiet,
+            )
+            if (paused != null) Resume(graph, paused, settings, wide) { open(paused) }
             if (split) Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                 Column(Modifier.weight(1.15f), verticalArrangement = spacing, content = puzzles)
                 Column(Modifier.weight(1f), verticalArrangement = spacing) {
@@ -99,28 +107,67 @@ internal fun GamesHub(home: Family, kid: KidSummary?, wide: Boolean) {
 }
 
 /** What the hub shows of one puzzle: where it stands, and a way straight into each of its modes. */
-private class Table(val line: String?, val hint: String, val current: Int, val modes: List<String>, val visit: (Int) -> Unit)
+private class Table(val open: Boolean, val score: Long, val best: Long, val hint: String, val current: Int, val modes: List<String>, val visit: (Int) -> Unit) {
+    /** An open run waits where it was left. Without one, there is the best to beat. */
+    val line get() = if (open) "Paused · ${grouped(score)}" else if (best > 0) "Best ${grouped(best)}" else null
+}
 
 private fun <M : Enum<M>> modes(all: List<M>) = all.map { ArcadeRun.mode(it.name).replaceFirstChar(Char::titlecase) }
 
-/** An open run waits where it was left. Without one, there is the best to beat. */
-private fun line(open: Boolean, score: Long, best: Long) =
-    if (open) "Paused · ${grouped(score)}" else if (best > 0) "Best ${grouped(best)}" else null
-
 private fun AppGraph.table(game: ActiveGame): Table = when (game) {
     ActiveGame.BLOCK -> with(session) {
-        Table(line(report == null && hud.moves > 0, hud.score, best), "Fit the pieces, clear the lines.", mode.ordinal, modes(GameMode.entries)) {
+        Table(report == null && hud.moves > 0, hud.score, best, "Fit the pieces, clear the lines.", mode.ordinal, modes(GameMode.entries)) {
             visit(GameMode.entries[it])
         }
     }
     ActiveGame.CRYSTAL -> with(crystalSession) {
-        Table(line(report == null && hud.moves > 0, hud.score, best), "Swap the gems, start a chain.", mode.ordinal, modes(CrystalMode.entries)) {
+        Table(report == null && hud.moves > 0, hud.score, best, "Swap the gems, start a chain.", mode.ordinal, modes(CrystalMode.entries)) {
             visit(CrystalMode.entries[it])
         }
     }
     ActiveGame.WORDS -> with(wordSession) {
-        Table(line(report == null && hud.words > 0, hud.score, best), "Find every word on the board.", mode.ordinal, modes(WordMode.entries)) {
+        Table(report == null && hud.words > 0, hud.score, best, "Find every word on the board.", mode.ordinal, modes(WordMode.entries)) {
             visit(WordMode.entries[it])
+        }
+    }
+}
+
+/** The kid of the house, watching from its own cushion. It sits still, like everything in the hub. */
+@Composable
+private fun Cheer(kid: KidSummary) {
+    val p = palette
+    Box(
+        Modifier.size(58.dp).clip(CircleShape).background(p.chosen).border(p.borderWidth, p.edge, CircleShape),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Kinling(
+            kid.portrait().let { if (kid.isSleeping || kid.stage == Stage.egg) it else it.copy(pose = Pose.wave) },
+            Modifier.size(54.dp).semantics { contentDescription = "${kid.name}, cheering" },
+            frozen,
+        )
+    }
+}
+
+/** A game that was left in the middle comes before everything else, with one large way back to it. */
+@Composable
+private fun Resume(graph: AppGraph, game: ActiveGame, settings: AppSettings, wide: Boolean, open: () -> Unit) {
+    val p = palette
+    val table = graph.table(game)
+    // By day a sunny card. At night a slab of amber would outshine everything on the page.
+    val ground = if (p.isDark) p.chosen else p.butter
+    Paper(color = ground) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
+                NullBlockTheme(settings, bars = false) { GamePoster(game, settings) }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Right where you left it", style = type.labelMedium, color = p.legible(p.quiet, ground))
+                    Text("${game.title} ${table.modes[table.current]}", style = type.titleLarge)
+                    Text("${grouped(table.score)} points so far", style = type.bodyMedium)
+                }
+                // Within reach of what it is about, and not a bar across a whole desktop.
+                if (wide) Box(Modifier.width(240.dp)) { Continue("Back to the board", onClick = open) }
+            }
+            if (!wide) Continue("Back to the board", onClick = open)
         }
     }
 }
@@ -178,7 +225,7 @@ private fun Pills(content: @Composable () -> Unit) = Layout(content, Modifier.fi
 @Composable
 private fun Mode(name: String, on: Boolean, open: () -> Unit) {
     val p = palette
-    val ground = if (on) p.sage else p.paper
+    val ground = if (on) p.chosen else p.paper
     Box(
         Modifier.height(44.dp)
             .clip(CircleShape)

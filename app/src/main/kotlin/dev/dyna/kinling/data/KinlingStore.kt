@@ -123,7 +123,11 @@ class KinlingStore(context: Context) {
         prefs.edit().putString("untold", run?.json()?.toString()).apply()
     }
 
-    /** Rounds left behind and not sent yet, oldest first. They wait here for as long as the server is out of reach. */
+    /**
+     * Rounds left behind and not sent yet, oldest first. They wait here for as long as the server is out of reach.
+     * Changed under the lock, by the main thread and by OkHttp's in [claim], and read without it.
+     */
+    @Volatile
     var owed = read("owed") { it.list("runs", Wire::earn) }.orEmpty()
         private set
 

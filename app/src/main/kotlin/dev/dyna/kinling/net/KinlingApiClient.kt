@@ -1,6 +1,8 @@
 package dev.dyna.kinling.net
 
 import java.io.IOException
+import java.net.InetAddress
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -35,8 +37,12 @@ private class Gate(private val claim: () -> Boolean) {
     }
 }
 
+/** The address each server last answered on. */
+private val answering = ConcurrentHashMap<String, InetAddress>()
+
 // Runs once there's a working connection. Until then every failure, even a timeout, is harmless.
 private val doorway = Interceptor { chain ->
+    chain.connection()?.route()?.socketAddress?.address?.let { answering[chain.request().url.host] = it }
     chain.request().tag(Gate::class.java)?.pass()
     chain.proceed(chain.request())
 }
@@ -61,6 +67,7 @@ fun normalizeUrl(input: String): String {
 
 internal val transport =
     OkHttpClient.Builder()
+        .connectionPool(ConnectionPool(5, 3, TimeUnit.SECONDS))
         .connectTimeout(6, TimeUnit.SECONDS)
         .readTimeout(12, TimeUnit.SECONDS)
         .writeTimeout(12, TimeUnit.SECONDS)
@@ -74,7 +81,23 @@ class KinlingApiClient(
     private val token: String? = null,
     http: OkHttpClient = transport,
 ) {
-    private val http = http.newBuilder().addNetworkInterceptor(doorway).build()
+    // The server hangs up on a quiet connection after a few seconds. Only the next request finds out, and looking twice harms nobody.
+    internal val readHttp = http.newBuilder().addNetworkInterceptor(doorway).retryOnConnectionFailure(true).build()
+
+    // Whatever changes something is sent once, because a lost reply may still have paid, fed or hatched. So it never
+    // borrows a connection that was lying around: that may be dead already, which shows only after the claim is made.
+    private val http = http.newBuilder()
+        .connectionPool(ConnectionPool(0, 1, TimeUnit.NANOSECONDS))
+        // Without retries only a name's first address is tried, and a server may not listen on that one. Looks know better.
+        .dns(object : Dns {
+            override fun lookup(hostname: String): List<InetAddress> {
+                val last = answering[hostname]
+                return http.dns.lookup(hostname).sortedBy { it != last }
+            }
+        })
+        .addNetworkInterceptor(doorway)
+        .retryOnConnectionFailure(false)
+        .build()
     private val base = normalizeUrl(server) + "/api/v1"
 
     // Care has already been applied when the server starts composing its reply.
@@ -118,8 +141,11 @@ class KinlingApiClient(
                 "Authorization",
                 "Bearer ${token ?: throw ApiError(401, "no_session", "Please sign in again.")}",
             )
+        // Nobody will use this connection again, so the server needn't keep it either.
+        if (method != "GET") builder.header("Connection", "close")
         val care = path.endsWith("/interact") || path.endsWith("/hatch")
-        val call = (if (care) careHttp else http).newCall(builder.build())
+        val client = if (method == "GET") readHttp else if (care) careHttp else http
+        val call = client.newCall(builder.build())
         if (public) call.timeout().timeout(12, TimeUnit.SECONDS)
         return suspendCancellableCoroutine { continuation ->
             continuation.invokeOnCancellation { call.cancel() }

@@ -14,14 +14,35 @@ internal fun fade(c: Int, alpha: Int) = ColorUtils.setAlphaComponent(c, alpha)
 internal fun wash(top: Int, bottom: Int, start: Float, end: Float) =
     LinearGradient(0f, start, 0f, end, top, bottom, Shader.TileMode.CLAMP)
 
+/** A pool of light around the origin, gone at [reach]. */
+internal fun pool(color: Int, alpha: Int, reach: Float) =
+    RadialGradient(0f, 0f, reach, fade(color, alpha), fade(color, 0), Shader.TileMode.CLAMP)
+
+/**
+ * A lamp in a dark room, laid over a finished scene: [near] is what it leaves of the colours in the middle, [far] what
+ * is left of them in the corners. Everything keeps its own colour and its outline, there is only less light on it.
+ */
+internal class Lamplight(near: Int, far: Int, x: Float, y: Float, reach: Float) {
+    private val paint =
+        Paint().apply {
+            shader = RadialGradient(x, y, reach, intArrayOf(near, tint(near, far, .52f), far), floatArrayOf(.12f, .52f, 1f), Shader.TileMode.CLAMP)
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.MULTIPLY)
+        }
+
+    fun fall(canvas: Canvas, left: Float, top: Float, right: Float, bottom: Float) = canvas.drawRect(left, top, right, bottom, paint)
+}
+
 // SVG paths describe the unposed pieces. Parse each literal once, never transform the shared path.
 private val outlines = java.util.concurrent.ConcurrentHashMap<String, Path>()
 
 internal fun outline(d: String): Path =
     outlines[d] ?: PathParser.createPathFromPathData(d)!!.also { outlines[d] = it }
 
-/** One sketch per composition or bitmap job. Coordinates are local to each illustration. */
-internal open class Sketch(val p: Palette) {
+/**
+ * One sketch per composition or bitmap job. Coordinates are local to each illustration. A [scene] brings its own light and
+ * its own ground, so its outlines stay dark. Everything else stands straight on the page, which may be dark itself.
+ */
+internal open class Sketch(val p: Palette, scene: Boolean = false) {
     lateinit var c: Canvas
     private val paint =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -30,15 +51,15 @@ internal open class Sketch(val p: Palette) {
         }
     val candy = p.roomStyle == RoomStyle.Candy
     val botanical = p.roomStyle == RoomStyle.Botanical
-    val ink = p.ink.toArgb()
-    val sage = p.sage.toArgb()
-    val butter = p.butter.toArgb()
-    val peach = p.peach.toArgb()
-    val sky = p.sky.toArgb()
-    val rose = p.rose.toArgb()
-    val lilac = p.lavender.toArgb()
-    val card = p.card.toArgb()
-    val rim = if (candy) ink else P.umber
+    val ink = p.paints.pen.toArgb()
+    val sage = p.paints.sage.toArgb()
+    val butter = p.paints.butter.toArgb()
+    val peach = p.paints.peach.toArgb()
+    val sky = p.paints.sky.toArgb()
+    val rose = p.paints.rose.toArgb()
+    val lilac = p.paints.lavender.toArgb()
+    val card = p.paints.card.toArgb()
+    val rim = if (p.isDark && !scene) p.paints.rim.toArgb() else if (candy) ink else P.umber
     val line = if (candy) 5f else if (botanical) 2.4f else 3.4f
 
     private fun brush(color: Int, width: Float = 0f, shader: Shader? = null): Paint {

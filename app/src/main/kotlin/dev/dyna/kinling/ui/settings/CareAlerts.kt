@@ -92,10 +92,11 @@ internal fun CareAlerts(home: Family) {
             Text("Knock for", style = type.labelLarge)
             Cells(AlertTopic.entries, 52.dp) { topic, cell ->
                 val on = topic !in store.muted
+                val ground = if (on) p.chosen else p.paper
                 val shape = RoundedCornerShape(16.dp)
                 Column(
                     cell.clip(shape)
-                        .background(if (on) p.sage else p.paper)
+                        .background(ground)
                         .border(if (on) 2.5.dp else 1.dp, if (on) p.primary else p.edge, shape)
                         .toggleable(on, role = Role.Switch) {
                             store.mute(topic, !it)
@@ -107,7 +108,7 @@ internal fun CareAlerts(home: Family) {
                 ) {
                     Doodle(topic.motif, Modifier.size(34.dp).alpha(if (on) 1f else .4f))
                     Text(topic.label, style = type.labelMedium, textAlign = TextAlign.Center)
-                    Text(if (on) "On" else "Off", style = type.labelSmall, color = p.quiet)
+                    Text(if (on) "On" else "Off", style = type.labelSmall, color = p.legible(p.quiet, ground))
                 }
             }
             Text("Cuddles and eggs about to hatch always get through.", style = type.labelMedium, color = p.quiet)
@@ -116,7 +117,7 @@ internal fun CareAlerts(home: Family) {
                 for (hours in QuietHours.entries) Pill(hours.label, hours == store.quietHours) { store.rest(hours) }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Pill("Test alert", false, enabled = allowed, ground = p.sage) {
+                Pill("Test alert", false, enabled = allowed, ground = p.chosen) {
                     CareNotifier.test(context, store)
                     word = "Knock, knock. Have a peek at your notifications."
                 }

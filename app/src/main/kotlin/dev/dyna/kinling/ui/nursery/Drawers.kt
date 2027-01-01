@@ -43,7 +43,7 @@ internal fun NurseryOverlay(home: Family, kid: KidSummary,wide: Boolean) {
             Continue("A big squeeze") { close() }
         }
         game!=null -> BoxWithConstraints(Modifier.fillMaxSize()) {
-            val availableHeight=maxHeight
+            val availableHeight=maxHeight-WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
             Sheet(home.catalog.option(game.name)?.label ?: game.label(),if(game==Game.star_catch) "star" else "blocks",wide,::close,game=true) {
             MiniGame(home,game,kid,availableHeight)
             }
@@ -199,7 +199,7 @@ private fun Wardrobe(home: Family,kid: KidSummary) {
     Field("Name",name,"A little name") { if(it.length<=20) name=it }
     Text("Coat",style=type.titleMedium)
     Wrap {
-        for(c in Coat.entries) Pill(c.label(),c==coat,compact=true,ground=Color(Pigment.coat[c.ordinal])) { coat=c }
+        for(c in Coat.entries) Pill(c.label(),c==coat,compact=true,ground=p.wash(Color(Pigment.coat[c.ordinal]))) { coat=c }
     }
     Text("Dress up",style=type.titleMedium)
     Wrap {

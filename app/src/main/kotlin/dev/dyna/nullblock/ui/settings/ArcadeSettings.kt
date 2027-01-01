@@ -1,7 +1,5 @@
 package dev.dyna.nullblock.ui.settings
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,6 +16,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.dyna.nullblock.AppGraph
 import dev.dyna.nullblock.data.AppSettings
+import dev.dyna.nullblock.data.AppTheme
 import dev.dyna.nullblock.telemetry.CrystalStatsFilter
 import dev.dyna.nullblock.telemetry.StatsFilter
 import dev.dyna.nullblock.telemetry.WordStatsFilter
@@ -29,23 +28,21 @@ import dev.dyna.nullblock.ui.crystal.CrystalFairnessPage
 import dev.dyna.nullblock.ui.game.FairnessPage
 import dev.dyna.nullblock.ui.rememberExporter
 import dev.dyna.nullblock.ui.tap
-import dev.dyna.nullblock.ui.theme.LocalHouse
 import dev.dyna.nullblock.ui.theme.LocalPalette
 import dev.dyna.nullblock.ui.theme.NullBlockTheme
-import dev.dyna.nullblock.ui.theme.skin
-import dev.dyna.nullblock.ui.theme.worn
 import dev.dyna.nullblock.ui.words.WordFairnessPage
 
 /** The arcade's three pages in Kinling's settings menu. Between them they hold every setting the games have. */
 enum class ArcadePane(internal val title: String) { LOOK("Arcade look"), FEEL("Arcade feel"), DATA("Arcade data") }
 
 /**
- * One [pane] of the arcade's settings under the menu's own [top]. It wears the skin the games wear, so all of it is the
- * preview, and a dark skin makes it a dark room in a bright house. Sheets and questions cover the menu as well.
+ * One [pane] of the arcade's settings under the menu's own [top]: a page of the house like any other. Only the pictures of
+ * the games wear what the games wear, which need not be the same. Sheets and questions cover the menu as well.
  */
 @Composable
 fun ArcadeSettings(graph: AppGraph, pane: ArcadePane, wide: Boolean, top: @Composable () -> Unit) {
     val s by graph.settings.settings.collectAsState()
+    val page = remember(s) { s.copy(theme = AppTheme.MATCH_KINLING) }
     val snackbar = remember { SnackbarHostState() }
     val tap = remember(graph) { { graph.tap() } }
     val tell = { text: String -> graph.session.notice = text }
@@ -58,7 +55,7 @@ fun ArcadeSettings(graph: AppGraph, pane: ArcadePane, wide: Boolean, top: @Compo
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             top()
-            NullBlockTheme(s, tap, bars = false) {
+            NullBlockTheme(page, tap, bars = false) {
                 Room(s, pane, wide) {
                     val pick = remember(graph) {
                         { change: (AppSettings) -> AppSettings ->
@@ -67,7 +64,7 @@ fun ArcadeSettings(graph: AppGraph, pane: ArcadePane, wide: Boolean, top: @Compo
                         }
                     }
                     when (pane) {
-                        ArcadePane.LOOK -> Halves(wide, 18.dp, { ThemeTab(s, pick) }) { PiecesTab(s, graph.settings, pick) }
+                        ArcadePane.LOOK -> Halves(wide, 18.dp, { HouseThemeTab(s, pick) }) { PiecesTab(s, graph.settings, pick) }
                         ArcadePane.FEEL -> Halves(wide, 10.dp, { MotionFeel(s, graph.settings, graph.feedback, tap) }) {
                             HandFeel(s, graph.settings, graph.feedback)
                         }
@@ -85,7 +82,7 @@ fun ArcadeSettings(graph: AppGraph, pane: ArcadePane, wide: Boolean, top: @Compo
                 }
             }
         }
-        NullBlockTheme(s, tap, bars = false) {
+        NullBlockTheme(page, tap, bars = false) {
             val p = LocalPalette.current
             rules?.let { game ->
                 Sheet("Seed and fairness", { rules = null }) {
@@ -112,20 +109,18 @@ fun ArcadeSettings(graph: AppGraph, pane: ArcadePane, wide: Boolean, top: @Compo
 /** The page itself: the look on show stays at the top while everything below it scrolls. */
 @Composable
 private fun ColumnScope.Room(s: AppSettings, pane: ArcadePane, wide: Boolean, content: @Composable ColumnScope.() -> Unit) {
-    val p = LocalPalette.current
-    val shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
-    // In the house's own skin this is just another page of the house. Any other is a room of its own.
-    val house = LocalHouse.current
-    val room = if (s.theme.worn(house) == house.skin) Modifier.padding(horizontal = 15.dp)
-        else Modifier.padding(horizontal = 6.dp).clip(shape).background(p.base).border(1.dp, p.hairline, shape).padding(horizontal = 9.dp).padding(top = 10.dp)
     Column(Modifier.weight(1f).align(Alignment.CenterHorizontally).widthIn(max = if (wide && pane != ArcadePane.DATA) 1024.dp else 560.dp)
-        .fillMaxWidth().then(room), Arrangement.spacedBy(8.dp)) {
-        if (pane != ArcadePane.DATA) Showcase(s, title = pane.title)
+        .fillMaxWidth().padding(horizontal = 15.dp), Arrangement.spacedBy(8.dp)) {
+        if (pane != ArcadePane.DATA) Pictured(s) { Showcase(s, title = pane.title) }
         // A page keeps its own place while the menu is open.
         Column(Modifier.weight(1f).clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp)).verticalScroll(key(pane) { rememberScrollState() })
             .padding(top = 4.dp, bottom = 18.dp), Arrangement.spacedBy(if (pane == ArcadePane.LOOK) 18.dp else 10.dp), content = content)
     }
 }
+
+/** The skin the games wear, for the pictures of them, whatever the page around it wears. */
+@Composable
+internal fun Pictured(s: AppSettings, content: @Composable () -> Unit) = NullBlockTheme(s, bars = false, content = content)
 
 /** Two halves of a page, beside each other where there is room for both. */
 @Composable

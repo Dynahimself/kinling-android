@@ -8,6 +8,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -96,7 +97,7 @@ class RoomArt(room: Room, light: Daylight, palette: Palette) {
     }
 }
 
-private class Scene(val room: Room, val light: Daylight, p: Palette) : Sketch(p) {
+private class Scene(val room: Room, val light: Daylight, p: Palette) : Sketch(p, scene = true) {
     val night = light == Daylight.Night
     val evening = light == Daylight.Evening
     val wood = if (candy) rose else if (botanical) P.caramel else P.toast
@@ -126,6 +127,13 @@ private class Scene(val room: Room, val light: Daylight, p: Palette) : Sketch(p)
     val skyWash = wash(skyTop, skyBottom, 10f, 238f)
     val sunlight = wash(if (night) lilac else card, wall, -30f, 300f)
     val floor = wash(if (candy) peach else wood, if (botanical) P.toast else butter, 288f, 490f)
+    // A dark theme keeps the same room and turns the lamp on. What lies outside its window is not lit by it.
+    private val lamp = p.paints.lamp.toArgb()
+    private val dusk = p.paints.dusk.toArgb()
+    private val lamplight = if (p.isDark) Lamplight(lamp, dusk, 300f, 205f, 470f) else null
+    private val pane = if (night) tint(dusk, P.icing, .8f) else tint(dusk, P.icing, .52f)
+    private val panelight = if (p.isDark) Lamplight(pane, pane, 300f, 120f, 200f) else null
+    private val warmth = pool(P.lemon, 150, 60f)
 
     private fun furniture(x: Float, y: Float, b: Float, h: Float, r: Float, col: Int) {
         if (candy) box(x - 5, y - 5, b + 10, h + 10, r + 4, card)
@@ -229,9 +237,18 @@ private class Scene(val room: Room, val light: Daylight, p: Palette) : Sketch(p)
                 if (!candy && !botanical) dash(x, 0f, x, 300f, fade(card, 165), 11f)
                 for (j in 0..5) {
                     val y = j * 50f + (i % 2) * 16f
-                    if (botanical) leaf(x, y, .42f, if (j % 2 == 0) 44f else -35f, fade(P.moss, 65))
-                    else if (candy) heart(x, y, .47f, card)
-                    else shine(x + 19, y, .39f, fade(edge, 56))
+                    when (p.motif) {
+                        Motif.Leaf -> leaf(x, y, .42f, if (j % 2 == 0) 44f else -35f, fade(P.moss, 65))
+                        Motif.Heart -> heart(x, y, .47f, card)
+                        Motif.Star -> star(x + 19, y, .3f, fade(card, 170), i * 23f + j * 40)
+                        Motif.Petal ->
+                            at(x + 19, y, .62f, angle = i * 67f + j * 41) {
+                                shape("M0,9 C-13,-1 -9,-14 -3,-12 L0,-8 L3,-12 C9,-14 13,-1 0,9Z", fade(P.pink, 96))
+                            }
+                        Motif.Wave ->
+                            at(x + 20, y, .8f) { stroke("M-13,2 Q-9,-6 -4,0 Q0,6 5,0 Q9,-6 13,2", fade(P.lake, 70), 2.6f) }
+                        Motif.Shine -> shine(x + 19, y, .39f, fade(edge, 56))
+                    }
                 }
             }
         }
@@ -477,6 +494,74 @@ private class Scene(val room: Room, val light: Daylight, p: Palette) : Sketch(p)
         }
     }
 
+    private fun dim(light: Lamplight) {
+        if (room == Room.backyard) {
+            light.fall(c, -180f, -100f, 780f, 560f)
+            return
+        }
+        c.save()
+        c.clipOutPath(cut)
+        light.fall(c, -180f, -100f, 780f, 560f)
+        c.restore()
+        c.save()
+        c.clipPath(cut)
+        panelight?.fall(c, 185f, 37f, 415f, 201f)
+        c.restore()
+    }
+
+    private fun shining(x: Float, y: Float, s: Float) = at(x, y, s) { oval(0f, 0f, 60f, 60f, P.icing, shader = warmth) }
+
+    /** Small warm lights, drawn after the dark so that they really are the brightest things in the room. */
+    private fun lamps() {
+        when (room) {
+            Room.nursery -> {
+                for (i in 1..7) {
+                    // Along the string that holds the pennants.
+                    val t = i / 8f
+                    val x = -40f * (1 - t) * (1 - t) + 160f * t * (1 - t) + 184f * t * t
+                    val y = 254f * t * (1 - t) + 2f * t * t
+                    for (side in 0..1) bulb(if (side == 0) x else 600f - x, y, i)
+                }
+                shining(111f, 158f, 1.7f)
+                star(111f, 158f, 1.65f, P.lemon, 13f, edge)
+            }
+            Room.kitchen -> for (side in 0..1) {
+                // Under each shelf, over the fruit and the teapot.
+                val x = if (side == 0) 76f else 524f
+                box(x - 48f, 81f, 96f, 5f, 2.5f, butter)
+                at(x, 86f, 1.9f, 1.25f) { oval(0f, 0f, 60f, 60f, P.icing, shader = warmth) }
+            }
+            Room.bath -> {
+                for (i in 0..2) candle(34f + i * 43 + 15f, 48f, .8f + i % 2 * .25f)
+            }
+            Room.backyard -> {
+                stroke("M96,58 Q300,112 504,58", fade(ink, 170), 2.4f)
+                for (i in 0..4) {
+                    val t = .1f + i * .2f
+                    val x = 96f + 408f * t
+                    val y = 58f + 108f * t * (1 - t)
+                    shining(x, y + 14f, .9f)
+                    box(x - 9f, y + 3f, 18f, 21f, 8f, if (i % 2 == 0) butter else rose, edge, 1.6f)
+                    dash(x - 6f, y + 13.5f, x + 6f, y + 13.5f, fade(edge, 120), 1.4f)
+                }
+            }
+        }
+    }
+
+    private fun bulb(x: Float, y: Float, i: Int) {
+        shining(x, y + 6f, .42f)
+        oval(x, y + 6f, 4.4f, 5.6f, if (i % 3 == 0) rose else if (i % 3 == 1) butter else sky)
+    }
+
+    private fun candle(x: Float, y: Float, s: Float) {
+        shining(x, y - 12f, 1.05f * s)
+        at(x, y, s) {
+            box(-6f, -13f, 12f, 14f, 3f, P.milk, edge, 1.8f)
+            shape("M0,-28 Q7,-19 0,-14 Q-7,-19 0,-28Z", P.marigold)
+            shape("M0,-23 Q3,-18 0,-15 Q-3,-18 0,-23Z", P.lemon)
+        }
+    }
+
     private fun shapeFence(x: Float) {
         at(x, 197f) { shape("M0,67 V0 L15,-16 L30,0 V67Z", card, edge, 2f) }
     }
@@ -504,7 +589,10 @@ private class Scene(val room: Room, val light: Daylight, p: Palette) : Sketch(p)
                 val y = (i * i * 47 + i * 37) % 457f
                 dash(x, y, x + 1, y + .15f, fade(ink, 20), 1.3f)
             }
-        if (night || evening)
+        if (lamplight != null) {
+            dim(lamplight)
+            lamps()
+        } else if (night || evening)
             box(-180f, -90f, 960f, 630f, 0f, if (night) fade(P.night, 77) else fade(P.apricot, 34))
         if (night && room == Room.backyard) {
             for (i in 0..13) {

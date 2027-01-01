@@ -390,6 +390,16 @@ val Theme.skin: AppTheme get() = when (this) {
     Theme.STORYBOOK -> AppTheme.KINLING_STORYBOOK
     Theme.STICKERBOOK -> AppTheme.KINLING_STICKERBOOK
     Theme.COTTAGE -> AppTheme.KINLING_COTTAGE
+    Theme.SAKURA_CREAM -> AppTheme.SAKURA_CREAM
+    Theme.CATPPUCCIN_LATTE -> AppTheme.CATPPUCCIN_LATTE
+    Theme.MATCHA_GARDEN -> AppTheme.MATCHA_GARDEN
+    Theme.OCEAN_BREEZE -> AppTheme.OCEAN_BREEZE
+    Theme.CATPPUCCIN_MOCHA -> AppTheme.CATPPUCCIN_MOCHA
+    Theme.AMOLED_BLACK -> AppTheme.AMOLED_BLACK
+    Theme.NORD_SLATE -> AppTheme.NORD_SLATE
+    Theme.HIGH_CONTRAST -> AppTheme.HIGH_CONTRAST
+    Theme.SUNSET_ARCADE -> AppTheme.SUNSET_ARCADE
+    Theme.STARLIGHT_BERRY -> AppTheme.STARLIGHT_BERRY
 }
 
 /** The skin really on show while the [house] around the games is dressed like this. */

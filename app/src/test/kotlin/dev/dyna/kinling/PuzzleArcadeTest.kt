@@ -47,113 +47,7 @@ import dev.dyna.nullblock.ui.Tab as ArcadePage
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @SQLiteMode(SQLiteMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w360dp-h800dp-xxhdpi", application = Application::class)
-class PuzzleArcadeTest : TidyLooper() {
-    private val context: Application get() = RuntimeEnvironment.getApplication()
-    private val arcade by lazy { ArcadeHost(context).apply { onStart(); onResume() } }
-    private val graph get() = arcade.graph
-    private lateinit var home: Family
-
-    @After
-    fun closeArcade() = runBlocking { arcade.close() }
-
-    /** A family at home with the arcade next door. Sizes are in dp, and [text] is the phone's own text size. */
-    private fun house(width: Int = 390, height: Int = 844, theme: Theme = Theme.STORYBOOK, text: Float = 1f, coins: Int? = 120,
-        kid: KidSummary? = mochi, block: Phone.() -> Unit) {
-        val wide = Host.wide(width.toFloat(), height.toFloat())
-        val density = context.resources.displayMetrics.density
-        onPhone({
-            val scope = rememberCoroutineScope()
-            val at = LocalContext.current
-            val family = remember {
-                val store = KinlingStore(at)
-                store.signIn("http://127.0.0.1:1", session)
-                store.cache(Nursery(listOfNotNull(kid), "Our Nursery", coins), kid?.id)
-                store.appearance(theme)
-                Family(store, session, scope, Catalog.bundled(at)) {}.also {
-                    it.connection = Connection.Live
-                    home = it
-                }
-            }
-            CompositionLocalProvider(LocalDensity provides Density(density, text)) {
-                KinlingTheme(family.store.theme) {
-                    CompositionLocalProvider(LocalMotion provides Motion.STILL, LocalArcade provides arcade, LocalHouse provides family.store.theme) {
-                        Page(framed = false, inset = false) {
-                            OpenDoor(family)
-                            Household(family, time = Daylight.Morning)
-                        }
-                    }
-                }
-            }
-        }, if (wide) 0 else 28, if (wide) 0 else 16, (width * density).toInt(), (height * density).toInt()) { block() }
-    }
-
-    private fun Phone.ready() {
-        pumpUntil("the boards") {
-            graph.session.engine != null && graph.crystalSession.engine != null && graph.wordSession.engine != null &&
-                ActiveGame.entries.none { graph.live(it).busy }
-        }
-        idle(1200)
-    }
-
-    private fun Phone.assertStill(what: String, ms: Long = 2500) {
-        // Requests to a server that isn't there fail on their own threads, in their own time.
-        repeat(20) {
-            idle(16)
-            Thread.sleep(8)
-        }
-        val before = frames.requested
-        val composed = recompositions
-        idle(ms)
-        assertEquals("$what asks for frames", 0, frames.requested - before)
-        assertEquals("$what composes", 0L, recompositions - composed)
-    }
-
-    /** A board worth looking at: well filled, three pieces in hand and nothing over yet. */
-    private fun busyBoard(past: AppGraph) {
-        fun game(seed: Long) = GameEngine(RunInfo(GameMode.PURE, seedOf(seed)))
-        val (seed, moves) = (1L..400L).firstNotNullOf { seed ->
-            val game = game(seed)
-            val bot = Bot(seed.toInt(), .8)
-            var found = false
-            while (!found && game.death == null && game.moves < 90) {
-                val (slot, cell) = bot.choose(game) ?: break
-                game.place(slot, cell / 8, cell % 8)
-                found = game.death == null && game.moves > 24 && game.board.mask.bits.countOneBits() in 27..36 &&
-                    (0..2).all { game.piece(it) != null }
-            }
-            (seed to game.moves).takeIf { found }
-        }
-        val game = game(seed)
-        val bot = Bot(seed.toInt(), .8)
-        past.telemetry.checkpoint(game)
-        while (game.moves < moves) {
-            val (slot, cell) = bot.choose(game)!!
-            game.advanceActiveTime(2_600)
-            game.place(slot, cell / 8, cell % 8)
-            past.telemetry.recordMove(game, MoveTiming(1_900, 700, 0, System.currentTimeMillis()))
-        }
-    }
-
-    /** What this family has played before today, written by the arcade's own recorder. */
-    private fun played(history: Boolean = false) {
-        val past = AppGraph(context)
-        ModeMemory(context).mode = GameMode.PURE
-        CrystalModeMemory(context).mode = CrystalMode.CLASSIC
-        WordModeMemory(context).apply {
-            mode = WordMode.CLASSIC
-            category = WordCategory.NATURE
-        }
-        if (history) {
-            fillHistory(past)
-            fillCrystalHistory(past)
-            fillWordHistory(past)
-        }
-        busyBoard(past)
-        CrystalBot(3, .8).play(past, CrystalEngine(CrystalRunInfo(CrystalMode.CLASSIC, seedOf(8))), 14)
-        WordBot(5, .8).play(past, WordEngine(WordRunInfo(WordMode.CLASSIC, seedOf(4), WordCategory.NATURE)), 5)
-        runBlocking { past.close() }
-    }
-
+class PuzzleArcadeTest : HouseHarness() {
     // The hub
 
     @Test
@@ -210,7 +104,7 @@ class PuzzleArcadeTest : TidyLooper() {
             assertTrue(shows("PLAY AGAIN"))
             assertFalse("no jar, no coins", shows("coins for"))
             click("DISMISS")
-            click("GAMES")
+            click(HUB)
             click("Somebody is missing")
             assertTrue(home.adopting)
         }
@@ -232,7 +126,7 @@ class PuzzleArcadeTest : TidyLooper() {
                     ActiveGame.WORDS -> graph.wordSession.mode.name
                 }
                 assertEquals(mode.uppercase(), now)
-                click("GAMES")
+                click(HUB)
                 idle(300)
                 assertTrue(selected(mode))
             }
@@ -240,105 +134,45 @@ class PuzzleArcadeTest : TidyLooper() {
     }
 
     /**
-     * A board and the lab with the family's own tabs around them: the way out, and the jar. In a wide window the jar
-     * lies in a rail hardly wider than itself, and has to stay clear of both its edges.
+     * A board and the lab between the tabs of the house: the way out, the way over, the jar and the settings share one line,
+     * and each of them keeps its whole name and its own place in it.
      */
     @Test
     fun theBridgedArcadeCanBeReadInEveryWindow() {
         played()
         val cut = mutableListOf<String>()
-        for ((width, height) in listOf(1050 to 590, 320 to 700)) for (text in listOf(1f, 1.3f)) for (coins in listOf(9_999, 14_820)) {
-            house(width, height, Theme.STORYBOOK, text, coins) {
+        for ((width, height) in listOf(1050 to 590, 640 to 320, 320 to 640)) for (text in listOf(1f, 1.3f)) for (coins in listOf(9_999, 14_820)) {
+            house(width, height, if (text > 1) Theme.CATPPUCCIN_MOCHA else Theme.STORYBOOK, text, coins) {
                 click("Games")
                 ready()
                 for (game in ActiveGame.entries) {
                     click(game.title)
                     ready()
                     val where = "$width x $height at $text, $coins coins, $game"
-                    for (page in listOf(ArcadePage.PLAY, ArcadePage.TELEMETRY)) {
-                        click(page.name)
+                    for (page in listOf(LAB, PLAY)) {
+                        click(page)
                         idle(900)
-                        cut().filterNot { it.startsWith("NB-") || it.startsWith("NW-") }.mapTo(cut) { "$where, $page: $it" }
+                        clipped().mapTo(cut) { "$where, $page: $it" }
+                        val line = listOf(HUB, PLAY, LAB, jar(coins), TUNE).map { bounds(it, exact = true) }
+                        for ((left, right) in line.zipWithNext()) assertTrue("$where, $page: $line", left.right <= right.left && left.width > 0)
+                        assertTrue("$where, $page: all in one line", line.maxOf { it.top } < line.minOf { it.bottom })
+                        val tabs = dev.dyna.kinling.ui.Tab.entries.map { bounds(it.name, exact = true) }
+                        if (Host.wide(width.toFloat(), height.toFloat())) assertTrue("$where, $page: beside the tabs", line.first().left >= tabs.maxOf { it.right })
+                        else {
+                            assertTrue("$where, $page: over the tabs", line.first().bottom <= tabs.minOf { it.top })
+                            assertTrue("$where, $page: $line", line.last().right <= this.width - 7 * scale)
+                        }
                     }
-                    val jar = bounds(if (coins == 9_999) "9,999 coins in the jar" else "14,820 coins in the jar")
-                    if (wide) {
-                        val rail = 64 * scale * text
-                        assertTrue("$where: $jar in a rail of $rail", jar.left >= 5 * scale && jar.right <= rail - 5 * scale)
-                        assertEquals("$where: in the middle", rail / 2, jar.center.x, scale)
-                        assertTrue("$where: under the tabs", jar.top >= bounds("SETTINGS", exact = true).bottom)
-                    } else {
-                        assertTrue("$where: $jar", jar.right <= this.width - 7 * scale)
-                        assertTrue("$where: beside the tabs", jar.left >= bounds("SETTINGS", exact = true).right)
-                    }
-                    click("PLAY")
-                    idle(600)
-                    if (game == ActiveGame.BLOCK && coins == 9_999) {
-                        if (wide) png(if (text == 1f) "nullblock_landscape_bridged" else "nullblock_landscape_bridged_large_text")
-                        else if (text > 1) png("nullblock_bridged_small_large_text")
-                    }
-                    click("GAMES")
+                    if (game == ActiveGame.BLOCK && coins == 9_999) png(when {
+                        height == 590 -> if (text == 1f) "nullblock_landscape_bridged" else "nullblock_landscape_bridged_large_text"
+                        height == 320 -> if (text == 1f) "nullblock_landscape_small" else "nullblock_landscape_small_large_text"
+                        else -> if (text == 1f) "nullblock_bridged_small" else "nullblock_bridged_small_large_text"
+                    })
+                    click(HUB)
                 }
             }
         }
         assertEquals(cut.joinToString("\n"), 0, cut.size)
-    }
-
-    // The skins
-
-    /** Three boards beside each other in one skin, each played by a bot and opened from the hub. */
-    @Test
-    fun theHouseSkins() {
-        played()
-        for (theme in Theme.entries) house(360, 800, theme) {
-            click("Games")
-            ready()
-            val boards = ActiveGame.entries.map { game ->
-                click(game.title)
-                ready()
-                assertEquals("$theme $game page", theme.skin.palette.base.toArgb(), render().getPixel(4, 200))
-                assertEquals("$theme $game", emptyList<String>(), cut().filterNot { it.startsWith("NB-") || it.startsWith("NW-") })
-                render().also { click("GAMES") }
-            }
-            side("nullblock_${theme.name.lowercase()}", boards)
-        }
-    }
-
-    private fun side(name: String, boards: List<Bitmap>) {
-        val (w, h) = 660 to 660 * boards[0].height / boards[0].width
-        val gap = 18
-        val sheet = Bitmap.createBitmap(boards.size * (w + gap) - gap, h, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(sheet)
-        canvas.drawColor(boards[0].getPixel(boards[0].width / 2, boards[0].height - 4))
-        val smooth = Paint(Paint.FILTER_BITMAP_FLAG)
-        for ((i, board) in boards.withIndex()) canvas.drawBitmap(board, null, Rect(i * (w + gap), 0, i * (w + gap) + w, h), smooth)
-        sheet.save(name)
-    }
-
-    @Test
-    fun theArcadeDressesWithTheHouse() {
-        house {
-            click("Games")
-            ready()
-            click("Block")
-            ready()
-            fun page() = render().getPixel(4, 200)
-            for (theme in Theme.entries + Theme.STORYBOOK) {
-                home.store.appearance(theme)
-                idle(200)
-                assertEquals("$theme", theme.skin.palette.base.toArgb(), page())
-            }
-            // A skin of one's own stays on, whatever the house wears.
-            graph.settings.update { it.copy(theme = AppTheme.CATPPUCCIN_MOCHA) }
-            idle(200)
-            for (theme in Theme.entries) {
-                home.store.appearance(theme)
-                idle(200)
-                assertEquals("$theme", AppTheme.CATPPUCCIN_MOCHA.palette.base.toArgb(), page())
-            }
-            graph.settings.update { it.copy(theme = AppTheme.KINLING_COTTAGE) }
-            idle(200)
-            assertEquals(AppTheme.KINLING_COTTAGE.palette.base.toArgb(), page())
-        }
     }
 
     @Test
@@ -352,7 +186,8 @@ class PuzzleArcadeTest : TidyLooper() {
             graph.session.forfeit()
             idle(3000)
             assertTrue(shows("coins for Our Nursery!"))
-            assertEquals(emptyList<String>(), cut().filterNot { it.startsWith("NB-") || it.startsWith("NW-") })
+            assertTrue(shows("VISIT MOCHI"))
+            assertEquals(emptyList<String>(), clipped())
             assertStill("a results card that was read")
             png("nullblock_results_coins")
         }
@@ -369,7 +204,7 @@ class PuzzleArcadeTest : TidyLooper() {
             idle(1200)
             png("nullblock_telemetry_portrait")
             // The lab was opened from the hub, so that is where Back leads.
-            click("GAMES")
+            click(HUB)
             assertNull(home.arcade)
             assertTrue(shows("Puzzle arcade"))
         }
@@ -381,11 +216,17 @@ class PuzzleArcadeTest : TidyLooper() {
     @Test
     fun everyWayOutStopsTheClockAndEveryFrame() {
         val ways = listOf<Pair<String, Phone.() -> Unit>>(
-            "the hub" to { click("GAMES") },
-            "the settings" to { click("SETTINGS") },
+            "the hub" to { click(HUB) },
+            "the settings of the arcade" to { click(TUNE) },
+            "Games, pressed again" to { click("Games") },
+            "the nursery" to { click("Nursery") },
+            "the scrapbook" to { click("Scrapbook") },
+            "the settings" to { click("Settings") },
+            "the lab" to { click(LAB) },
+            "the coin jar" to { click(jar(120)) },
             "a notification" to { home.navigate(dev.dyna.kinling.ui.Tab.Nursery) },
         )
-        for ((name, leave) in ways) house(height = 1700) {
+        for ((name, leave) in ways) house(height = 1000) {
             click("Games")
             ready()
             graph.session.visit(GameMode.BLITZ)
@@ -503,7 +344,7 @@ class PuzzleArcadeTest : TidyLooper() {
             ready()
             click("Crystal")
             ready()
-            click("SETTINGS")
+            click(TUNE)
             idle(300)
             assertEquals(SettingsPage.Look, home.settingsPage)
             assertStill("the look of the arcade")
@@ -511,7 +352,7 @@ class PuzzleArcadeTest : TidyLooper() {
             ready()
             assertTrue(graph.crystalSession.active)
             // Another tab in between, and the way back is the ordinary one.
-            click("SETTINGS")
+            click(TUNE)
             click("Nursery")
             click("Settings")
             idle(100)
@@ -528,30 +369,30 @@ class PuzzleArcadeTest : TidyLooper() {
             ready()
             click("Telemetry Lab")
             idle(600)
-            assertTrue(selected("TELEMETRY"))
-            click("PLAY")
+            assertTrue(selected(LAB))
+            click(PLAY)
             ready()
-            click("SETTINGS")
+            click(TUNE)
             idle(300)
             assertFalse(shows("‹ Back to Telemetry Lab"))
             assertTrue(shows("‹ Back to your game"))
             back("‹ Back to your game")
             ready()
-            assertTrue("$way: on the board", selected("PLAY"))
+            assertTrue("$way: on the board", selected(PLAY))
             assertTrue(graph.live(graph.games.game).active)
 
-            click("GAMES")
+            click(HUB)
             click("Block")
             ready()
-            click("TELEMETRY")
+            click(LAB)
             idle(600)
-            click("SETTINGS")
+            click(TUNE)
             idle(300)
             assertFalse(shows("‹ Back to your game"))
             assertTrue(shows("‹ Back to Telemetry Lab"))
             back("‹ Back to Telemetry Lab")
             idle(600)
-            assertTrue("$way: in the lab", selected("TELEMETRY"))
+            assertTrue("$way: in the lab", selected(LAB))
             assertFalse(graph.session.active)
         }
     }
@@ -561,19 +402,18 @@ class PuzzleArcadeTest : TidyLooper() {
     fun theWayBackFitsOnOneLine() {
         house(320, 800, text = 1.3f) {
             val dp = context.resources.displayMetrics.density
-            for ((page, label) in listOf("PLAY" to "‹ Back to your game", "TELEMETRY" to "‹ Back to Telemetry Lab")) {
-                click("Games")
-                ready()
+            for ((page, label) in listOf(PLAY to "‹ Back to your game", LAB to "‹ Back to Telemetry Lab")) {
+                hub()
                 click("Block")
                 ready()
                 click(page)
                 idle(600)
-                click("SETTINGS")
+                click(TUNE)
                 idle(300)
                 val pill = bounds(label, exact = true)
                 assertTrue("$label: $pill", pill.height < 56 * dp && pill.left >= 10 * dp && pill.right <= 310 * dp)
                 assertFalse(cut().contains(label))
-                if (page == "TELEMETRY") png("big_settings_back_to_lab_small")
+                if (page == LAB) png("big_settings_back_to_lab_small")
             }
         }
     }
@@ -613,6 +453,24 @@ class PuzzleArcadeTest : TidyLooper() {
             click("Arcade data")
             idle(600)
             png("big_settings_arcade_data")
+            // The games in a look of their own leave the page around their pictures as it was.
+            graph.settings.update { it.copy(theme = AppTheme.STARLIGHT_BERRY) }
+            click("Arcade look")
+            idle(600)
+            png("big_settings_arcade_own_look")
+        }
+        house(theme = Theme.CATPPUCCIN_MOCHA) {
+            graph.settings.update { it.copy(theme = AppTheme.MATCH_KINLING) }
+            click("Settings")
+            click("Arcade look")
+            ready()
+            png("dark_settings_arcade_look")
+            click("Arcade feel")
+            idle(2600)
+            png("dark_settings_arcade_feel")
+            click("Arcade data")
+            idle(600)
+            png("dark_settings_arcade_data")
         }
         house(1050, 620, Theme.STICKERBOOK) {
             click("Settings")

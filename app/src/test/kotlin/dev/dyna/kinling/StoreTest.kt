@@ -89,5 +89,12 @@ class StoreTest : TidyLooper() {
         assertTrue("Somebody else's nursery owes nothing", store().owed.isEmpty())
     }
 
+    /** [KinlingStore.claim] runs on OkHttp's thread, while the main one looks at the list without the lock. */
+    @Test
+    fun everyThreadSeesWhatIsOwed() {
+        val field = KinlingStore::class.java.getDeclaredField("owed")
+        assertTrue(java.lang.reflect.Modifier.isVolatile(field.modifiers))
+    }
+
     private fun sessionFixture() = session
 }

@@ -12,6 +12,7 @@ import dev.dyna.nullblock.data.AppSettings
 import dev.dyna.nullblock.data.AppTheme
 import dev.dyna.nullblock.ui.game.GOLDEN
 import dev.dyna.nullblock.ui.game.gold
+import dev.dyna.nullblock.ui.settings.label
 import dev.dyna.nullblock.ui.theme.palette
 import dev.dyna.nullblock.ui.theme.worn
 import org.junit.Assert.*
@@ -65,8 +66,15 @@ class PaletteTest {
 
     @Test fun theArcadeFollowsTheHouseUnlessToldOtherwise() {
         assertEquals(AppTheme.MATCH_KINLING, AppSettings().theme)
-        val worn = Theme.entries.map { AppTheme.MATCH_KINLING.worn(it) }
-        assertEquals(listOf(AppTheme.KINLING_STORYBOOK, AppTheme.KINLING_STICKERBOOK, AppTheme.KINLING_COTTAGE), worn)
+        val worn = Theme.entries.associateWith { AppTheme.MATCH_KINLING.worn(it) }
+        assertEquals(listOf(AppTheme.KINLING_STORYBOOK, AppTheme.KINLING_STICKERBOOK, AppTheme.KINLING_COTTAGE), worn.values.take(3))
+        // The other ten go by one name on both sides, and between them the house can wear every skin there is.
+        for ((house, skin) in worn.entries.drop(3)) assertEquals(house.name, skin.name)
+        assertEquals((AppTheme.entries - AppTheme.MATCH_KINLING).toSet(), worn.values.toSet())
+        for ((house, skin) in worn) {
+            assertEquals("$house", house.palette().isDark, !skin.palette.isLight)
+            assertEquals(house.title, skin.label)
+        }
         // Any other choice stays what it is, whatever the house wears.
         for (theme in AppTheme.entries - AppTheme.MATCH_KINLING) for (house in Theme.entries) assertEquals(theme, theme.worn(house))
         assertEquals("the classic skin is untouched", Color(0xFF1E1E2E), AppTheme.CATPPUCCIN_MOCHA.palette.base)
@@ -86,6 +94,7 @@ class PaletteTest {
             assertTrue("$house card ${far(room.card, skin.card)}", far(room.card, skin.card) < .03f)
             assertTrue("$house ink ${far(room.ink, skin.text)}", far(room.ink, skin.text) < .06f)
             assertTrue("$house accent ${far(room.primary, skin.accent)}", far(room.primary, skin.accent) < .08f)
+            assertTrue("$house small print ${far(room.quiet, skin.subtext)}", far(room.quiet, skin.subtext) < .1f)
         }
     }
 

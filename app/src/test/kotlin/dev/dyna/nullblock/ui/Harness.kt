@@ -117,6 +117,12 @@ internal class CountingFrameClock : MonotonicFrameClock {
     }
 }
 
+internal fun TextLayoutResult.breaksAWord(line: Int): Boolean {
+    val text = layoutInput.text
+    val end = getLineEnd(line)
+    return end in 1 until text.length && text[end - 1].isLetter() && text[end].isLetter()
+}
+
 /** A 1080 by 2400 phone with a 28 dp status bar and a 16 dp gesture bar unless told otherwise, driven like a user would. */
 internal class Phone(private val activity: ComponentActivity, statusDp: Int = 28, navDp: Int = 16, width: Int = 1080, height: Int = 2400,
     content: @Composable () -> Unit) {
@@ -226,6 +232,9 @@ internal class Phone(private val activity: ComponentActivity, statusDp: Int = 28
     fun bounds(text: String, exact: Boolean = false): Rect =
         nodes().first { n -> n.says().any { if (exact) it == text else it.contains(text) } }.boundsInRoot
 
+    /** Where the last thing that says exactly this is. A page comes before the tabs around it, and may share a word with them. */
+    fun last(text: String): Rect = nodes().last { n -> n.says().any { it == text } }.boundsInRoot
+
     /** Every label that got less room than its words need. Compose's own overflow flags compare with the room offered, not with the room given. */
     fun cut(): List<String> = root().semanticsOwner.getAllSemanticsNodes(mergingEnabled = false).mapNotNull { n ->
         val layouts = mutableListOf<TextLayoutResult>()
@@ -236,13 +245,10 @@ internal class Phone(private val activity: ComponentActivity, statusDp: Int = 28
         }?.layoutInput?.text?.text
     }
 
-    private fun TextLayoutResult.breaksAWord(line: Int): Boolean {
-        val text = layoutInput.text
-        val end = getLineEnd(line)
-        return end in 1 until text.length && text[end - 1].isLetter() && text[end].isLetter()
-    }
-
     fun selected(text: String) = nodes().any { n -> n.says().any { it == text } && n.config.getOrNull(SemanticsProperties.Selected) == true }
+
+    /** What a control says about itself besides its name. */
+    fun state(text: String) = nodes().last { n -> n.says().any { it == text } }.config.getOrNull(SemanticsProperties.StateDescription)
 
     fun enabled(text: String) = nodes().any { n ->
         n.says().any { it == text } && SemanticsActions.OnClick in n.config && SemanticsProperties.Disabled !in n.config

@@ -3,9 +3,12 @@ package dev.dyna.kinling
 import dev.dyna.kinling.audio.*
 import dev.dyna.kinling.net.*
 import dev.dyna.kinling.ui.scrapbook.labelled
+import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import okhttp3.ConnectionPool
+import okhttp3.Dns
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
@@ -58,7 +61,7 @@ class ProtocolTest {
         return if (call.body.size == 0L) JSONObject() else JSONObject(call.body.readUtf8())
     }
 
-    @Before fun start() = mock.start()
+    @Before fun start() = mock.start(InetAddress.getByName("127.0.0.1"), 0)
 
     @After fun stop() = mock.shutdown()
 
@@ -116,6 +119,132 @@ class ProtocolTest {
                 JSONObject("""{"sleep_schedule":"lunar","bath_style":"sand","care_tip":"Hm.","loved_foods":[]}"""))
         }
         assertEquals(1, Wire.nursery(odd).kids.size)
+    }
+
+    private val here get() = "http://127.0.0.1:${mock.port}"
+    private val purse = """{"coins":96,"recent":[]}"""
+
+    /** One good answer, after which the server hangs up without a word, like any server after a few quiet seconds. */
+    private suspend fun leaveAStaleConnection(api: KinlingApiClient) {
+        mock.enqueue(MockResponse().setBody(purse).setSocketPolicy(SocketPolicy.DISCONNECT_AT_END))
+        assertEquals(96, api.wallet().coins)
+        sent("/wallet")
+    }
+
+    @Test
+    fun looksSurviveAConnectionTheServerGaveUp() = runBlocking {
+        val api = KinlingApiClient(here, session.token)
+        leaveAStaleConnection(api)
+        enqueue(purse.replace("96", "31"))
+        assertEquals(31, api.wallet().coins)
+        assertEquals("on a new connection", 0, mock.takeRequest(3, TimeUnit.SECONDS)!!.sequenceNumber)
+        leaveAStaleConnection(api)
+        enqueue(nursery.json())
+        assertEquals(nursery, api.kids())
+        sent("/kids")
+
+        // Everything else that only looks. What it would have seen doesn't matter here, only that the server was asked.
+        val looks = mapOf<String, suspend () -> Any>(
+            "/health" to { api.health() },
+            "/parents" to { api.parents() },
+            "/catalog" to { api.catalog() },
+            "/widget" to { api.widget() },
+            "/kids/k1" to { api.kid("k1") },
+            "/kids/k1/memories" to { api.memories("k1") },
+            "/kids/k1/world" to { api.world("k1") },
+            "/kids/k1/notes" to { api.notes("k1") },
+            "/kids/k1/journal?limit=40" to { api.journal("k1") },
+        )
+        for ((path, look) in looks) {
+            leaveAStaleConnection(api)
+            enqueue("""{"code":"heard","detail":"Yes?"}""", 418)
+            assertEquals(path, "heard", (runCatching { look() }.exceptionOrNull() as ApiError).code)
+            sent(path, auth = path != "/health")
+        }
+    }
+
+    /** Looks come in bursts, and only the first of them should have to wait for a connection. */
+    @Test
+    fun looksShareAConnectionAndChangesNeverBorrowIt() = runBlocking {
+        val api = KinlingApiClient(here, session.token, transport.newBuilder().connectionPool(ConnectionPool()).build())
+        for (turn in 0..1) {
+            enqueue(purse)
+            assertEquals(96, api.wallet().coins)
+            val look = mock.takeRequest(3, TimeUnit.SECONDS)!!
+            assertEquals("look $turn", turn, look.sequenceNumber)
+            assertNotEquals("close", look.getHeader("Connection"))
+        }
+        enqueue(ok)
+        assertTrue(api.readNote("k1", "n"))
+        assertEquals("a change, next to a healthy connection", 0, mock.takeRequest(3, TimeUnit.SECONDS)!!.sequenceNumber)
+        enqueue(purse)
+        assertEquals(96, api.wallet().coins)
+        assertEquals("which is still there", 2, mock.takeRequest(3, TimeUnit.SECONDS)!!.sequenceNumber)
+    }
+
+    /** A name can have an address where nobody listens, like an IPv6 one. Looks try the next, and changes follow them. */
+    @Test
+    fun changesGoWhereLooksWereAnswered() = runBlocking {
+        val http = transport.newBuilder().connectionPool(ConnectionPool()).dns(object : Dns {
+            override fun lookup(hostname: String) = listOf("127.0.0.2", "127.0.0.1").map(InetAddress::getByName)
+        }).build()
+        val api = KinlingApiClient("http://two-doors.test:${mock.port}", session.token, http)
+        enqueue(purse)
+        assertEquals(96, api.wallet().coins)
+        sent("/wallet")
+        enqueue(ok)
+        assertTrue(api.readNote("k1", "n"))
+        sent("/kids/k1/notes/n/read", "POST")
+        enqueue("""{"coins":108,"earned":12,"capped":false,"note":"Nice!"}""")
+        // Somebody else's client, say after signing in again, knows it too.
+        val next = KinlingApiClient("http://two-doors.test:${mock.port}", session.token, http)
+        assertEquals(108, next.earn(EarnRequest("block", "pure", 2000, 61, "k1")).coins)
+        sent("/wallet/earn", "POST")
+        Unit
+    }
+
+    /** A stale connection can't swallow it, and nothing repeats it once the server may have heard, whatever client we were given. */
+    @Test
+    fun whatChangesSomethingIsNeverSentTwice() = runBlocking {
+        val eager = transport.newBuilder().retryOnConnectionFailure(true).connectionPool(ConnectionPool()).build()
+        for (http in listOf(transport, eager)) {
+            val api = KinlingApiClient(here, session.token, http)
+            val visit = """{"kid":$detail,"reply":$reply,"tool_effects":[],"stage_up":null,"journal_entry":$entry,"llm_used":false}"""
+            val writes = mapOf<String, Pair<Any, suspend () -> Any>>(
+                "POST /wallet/earn" to ("""{"coins":108,"earned":12,"capped":false,"note":"Nice!"}""" to
+                    { api.earn(EarnRequest("block", "pure", 2000, 61, "k1")) }),
+                "POST /kids/k1/interact" to (visit to { api.interact("k1", Interaction(Action.feed, "honey_pancakes")) }),
+                "POST /kids/k1/hatch" to (visit to { api.hatch("k1") }),
+                "POST /kids/k1/notes/n/read" to (ok to { api.readNote("k1", "n") }),
+                "PATCH /kids/k1" to (detail to { api.updateKid("k1", KidPatch(room = Room.kitchen)) }),
+                "DELETE /kids/k1" to (ok to { api.archive("k1") }),
+            )
+            for ((name, case) in writes) {
+                val (answer, write) = case
+                val (method, path) = name.split(' ')
+                leaveAStaleConnection(api)
+                var before = mock.requestCount
+                enqueue(answer)
+                write()
+                val heard = mock.takeRequest(3, TimeUnit.SECONDS)!!
+                assertEquals(name, "$method /api/v1$path", "${heard.method} ${heard.path}")
+                assertEquals("$name on a connection of its own", 0, heard.sequenceNumber)
+                assertEquals("$name leaves none behind", "close", heard.getHeader("Connection"))
+                assertEquals("$name went out again", before + 1, mock.requestCount)
+
+                before = mock.requestCount
+                mock.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+                // Left for anybody who tries again.
+                enqueue(purse)
+                val error = runCatching { write() }.exceptionOrNull() as ApiError
+                assertEquals("$name without a reply", "unreachable", error.code)
+                assertTrue("$name may have been heard", error.sent)
+                assertEquals("$name was heard twice", before + 1, mock.requestCount)
+                sent(path, method)
+                assertEquals(96, api.wallet().coins)
+                sent("/wallet")
+            }
+        }
     }
 
     @Test

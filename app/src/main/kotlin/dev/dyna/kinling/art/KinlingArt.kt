@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.contentDescription
@@ -69,7 +70,7 @@ fun Kinling(
     }
 }
 
-internal class KidPainter(p: Palette, val kid: Portrait) : Sketch(p) {
+internal class KidPainter(p: Palette, val kid: Portrait) : Sketch(p, scene = true) {
     val traits = SpeciesTraits(kid)
     val animal = kid.species
     val baby = kid.stage == Stage.baby
@@ -96,10 +97,15 @@ internal class KidPainter(p: Palette, val kid: Portrait) : Sketch(p) {
             0f,
             175f,
             160f,
-            fade(butter, 225),
+            fade(butter, if (p.isDark) 84 else 225),
             fade(butter, 0),
             android.graphics.Shader.TileMode.CLAMP,
         )
+    /** The night is as dark as a panda's ears, so there a little light stands behind everybody. */
+    private val backlight =
+        if (!p.isDark) null
+        else android.graphics.RadialGradient(0f, 165f, 152f, intArrayOf(fade(p.paints.lamp.toArgb(), 104), fade(p.paints.lamp.toArgb(), 66), fade(p.paints.lamp.toArgb(), 0)),
+            floatArrayOf(0f, .55f, 1f), android.graphics.Shader.TileMode.CLAMP)
     private val shell = wash(P.icing, tint(face, peach, .53f), -96f, 88f)
     private val cheek =
         android.graphics.RadialGradient(
@@ -130,6 +136,7 @@ internal class KidPainter(p: Palette, val kid: Portrait) : Sketch(p) {
         sway = sin(t * 2.55f)
         blink = t % 4.8f in 4.55f..4.71f
         val bounce = if (pose == Pose.bounce) abs(sin(t * 5.4f)) * 12 else 0f
+        if (backlight != null && kid.stage != Stage.egg) oval(0f, 165f, 152f, 152f, P.icing, shader = backlight)
         oval(0f, 306f, 112f - bounce, 14f, fade(ink, 22))
         oval(0f, 305f, 78f - bounce, 8f, fade(ink, 26))
         if (kid.stage == Stage.egg) {

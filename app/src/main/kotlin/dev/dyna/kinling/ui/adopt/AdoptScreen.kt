@@ -213,7 +213,7 @@ private fun SpeciesGrid(species: Species, change: (Species) -> Unit) {
                         Modifier.weight(1f)
                             .fillMaxHeight()
                             .clip(shape)
-                            .background(if (active) p.sage else p.card)
+                            .background(if (active) p.chosen else p.card)
                             .border(
                                 if (active) 2.5.dp else p.borderWidth,
                                 if (active) p.primary else p.edge,

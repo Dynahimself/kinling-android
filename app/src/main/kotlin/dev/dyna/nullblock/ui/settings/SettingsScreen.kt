@@ -16,6 +16,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import dev.dyna.kinling.ui.theme.Theme
+import dev.dyna.kinling.ui.theme.ThemeShelf
 import dev.dyna.nullblock.audio.GameFeedback
 import dev.dyna.nullblock.audio.Haptic
 import dev.dyna.nullblock.audio.Sfx
@@ -33,6 +35,7 @@ import dev.dyna.nullblock.ui.theme.LocalPalette
 import dev.dyna.nullblock.ui.theme.LocalTap
 import dev.dyna.nullblock.ui.theme.Type
 import dev.dyna.nullblock.ui.theme.palette
+import dev.dyna.nullblock.ui.theme.skin
 import dev.dyna.nullblock.ui.theme.worn
 import dev.dyna.nullblock.words.WordMode
 import kotlin.math.max
@@ -97,9 +100,31 @@ internal fun ThemeTab(s: AppSettings, pick: ((AppSettings) -> AppSettings) -> Un
     Section("Kinling", "The first one follows along") { PickGrid(houseThemes, 2, card = card) }
     Section("Cozy & Bright") { PickGrid(bright, 2, card = card) }
     Section("Dark & Arcade") { PickGrid(dark, 2, card = card) }
+    Surfaces(s, pick)
+}
+
+/** The same choice inside the house. Nearly everybody wants the first card. The others are for the games alone. */
+@Composable
+internal fun HouseThemeTab(s: AppSettings, pick: ((AppSettings) -> AppSettings) -> Unit) {
+    val house = LocalHouse.current
+    Section("Theme") {
+        MatchCard(house.title, house.skin.palette, s, s.theme == AppTheme.MATCH_KINLING) { pick { it.copy(theme = AppTheme.MATCH_KINLING) } }
+        Text("Or give the games a look of their own:", Modifier.padding(start = 2.dp, top = 4.dp), style = Type.body, color = LocalPalette.current.subtext)
+    }
+    for (shelf in ThemeShelf.entries) Section(shelf.title) {
+        val skins = remember(shelf) { Theme.entries.filter { it.shelf == shelf }.map { it.skin } }
+        PickGrid(skins, if (skins.size % 2 == 0) 2 else 3, least = 95.dp) { theme, shape ->
+            ThemeCard(theme, theme.palette, s, theme == s.theme, { pick { it.copy(theme = theme) } }, shape)
+        }
+    }
+    Surfaces(s, pick)
+}
+
+@Composable
+private fun Surfaces(s: AppSettings, pick: ((AppSettings) -> AppSettings) -> Unit) {
     Section("Board surface", "In all three games") {
         PickGrid(BoardSurface.entries, 3) { surface, shape ->
-            SurfaceCard(surface, s, surface == s.boardSurface, { pick { it.copy(boardSurface = surface) } }, shape)
+            Pictured(s) { SurfaceCard(surface, s, surface == s.boardSurface, { pick { it.copy(boardSurface = surface) } }, shape) }
         }
     }
 }
@@ -108,22 +133,22 @@ internal fun ThemeTab(s: AppSettings, pick: ((AppSettings) -> AppSettings) -> Un
 internal fun PiecesTab(s: AppSettings, repository: SettingsRepository, pick: ((AppSettings) -> AppSettings) -> Unit) {
     Section("Block texture") {
         PickGrid(BlockStyle.entries, 4) { style, shape ->
-            BlockCard(style, style == s.blockStyle, { pick { it.copy(blockStyle = style) } }, shape)
+            Pictured(s) { BlockCard(style, style == s.blockStyle, { pick { it.copy(blockStyle = style) } }, shape) }
         }
     }
     Section("Gem finish") {
         PickGrid(CrystalStyle.entries, 3) { style, shape ->
-            FinishCard(style, s.gemShapes, style == s.crystalStyle, { pick { it.copy(crystalStyle = style) } }, shape)
+            Pictured(s) { FinishCard(style, s.gemShapes, style == s.crystalStyle, { pick { it.copy(crystalStyle = style) } }, shape) }
         }
     }
     Section("Your six gems") {
-        GemCustomizer(s.gemShapes, s.crystalStyle, { set -> repository.update { it.copy(gemShapes = set.shapes) } }) { slot, shape ->
+        GemCustomizer(s, { set -> repository.update { it.copy(gemShapes = set.shapes) } }) { slot, shape ->
             pick { it.withGemShape(slot, shape) }
         }
     }
     Section("Letter tiles") {
         PickGrid(WordTileStyle.entries, 2) { style, shape ->
-            LetterCard(style, s, style == s.wordTiles, { pick { it.copy(wordTiles = style) } }, shape)
+            Pictured(s) { LetterCard(style, s, style == s.wordTiles, { pick { it.copy(wordTiles = style) } }, shape) }
         }
     }
 }

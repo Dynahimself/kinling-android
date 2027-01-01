@@ -27,6 +27,10 @@ import org.robolectric.annotation.*
 /** A small household with its own coins and a real activity, for everything that fills or empties the shared jar. */
 abstract class JarHarness : ActivityHarness() {
     protected lateinit var kid: KidSummary
+    /** The first Kinling is still to be adopted. */
+    @Volatile protected var childless = false
+    /** Keeps a look at the family from being answered until it opens. What it says was true when it was asked. */
+    @Volatile protected var holdKids: CountDownLatch? = null
     /** Null is a server from before there were coins. */
     @Volatile protected var jar: Int? = 120
     /** Whether hearing about a game fills the jar, as the real server does. */
@@ -97,7 +101,12 @@ abstract class JarHarness : ActivityHarness() {
                         if (greets) webSocket.send(CONNECTED)
                     }
                 })
-                "/kids" -> MockResponse().setBody(Nursery(listOf(kid), session.householdName, jar).json().toString()).also { looks.incrementAndGet() }
+                "/kids" -> MockResponse().setBody(Nursery(if (childless) emptyList() else listOf(kid), session.householdName, jar).json().toString()).also {
+                    looks.incrementAndGet()
+                    holdKids?.await(5, TimeUnit.SECONDS)
+                }
+                "/widget" -> if (childless) MockResponse().setResponseCode(404).setBody("""{"code":"no_kids","detail":"There are no kids in this nursery yet"}""")
+                    else MockResponse().setBody(kid.snapshot("2026-12-30T16:00:00Z", jar).json().toString())
                 "/kids/k1" -> MockResponse().setBody(detail().toString())
                 "/kids/k1/interact" -> interact(body)
                 "/wallet" -> MockResponse().setBody(wallet()).also { recounts.incrementAndGet() }
@@ -127,7 +136,7 @@ abstract class JarHarness : ActivityHarness() {
         before()
         launchApp()
         focus()
-        item("Fridge notes, ${kid.unreadNotesCount} unread")
+        item(if (childless) "Adopt a Kinling" else "Fridge notes, ${kid.unreadNotesCount} unread")
     }
 
     protected val graph get() = app.arcade.graph
@@ -139,6 +148,8 @@ abstract class JarHarness : ActivityHarness() {
 
     /** From wherever we are to the board of [game], the way a parent gets there. */
     protected fun sitDown(game: ActiveGame) {
+        if (count("Puzzle arcade") == 0) click("Games")
+        // A board that was left comes up first. Games once more leads from there to all of them.
         if (count("Puzzle arcade") == 0) click("Games")
         item("Puzzle arcade")
         ready()
@@ -228,6 +239,8 @@ abstract class JarHarness : ActivityHarness() {
         .build()
 
     protected companion object {
+        /** Out of a board or the lab, in the arcade's own line over them. */
+        const val HUB = "Back to all games"
         const val RUN_CAP = 60
         val PARS = mapOf("block" to 1000, "crystal" to 2500, "words" to 1500)
         val PACES = mapOf("pure" to 1.0, "classic" to 1.0, "daily" to 1.2, "zen" to .8, "blitz" to 1.2, "flux" to 1.1, "arcane" to 1.1, "cipher" to 1.1)

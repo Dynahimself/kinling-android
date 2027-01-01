@@ -270,8 +270,9 @@ internal fun PickCard(on: Boolean, onPick: () -> Unit, modifier: Modifier = Modi
 }
 
 @Composable
-private fun Tick(fill: Color, modifier: Modifier = Modifier) {
-    val ink = LocalPalette.current.ink
+private fun Tick(palette: Palette, modifier: Modifier = Modifier) {
+    val fill = palette.accent
+    val ink = palette.ink
     Canvas(modifier.size(16.dp)) {
         val u = size.width / 16
         drawCircle(fill)
@@ -280,11 +281,14 @@ private fun Tick(fill: Color, modifier: Modifier = Modifier) {
     }
 }
 
-/** [options] as pictures, [columns] to a row. Large print on a small phone gets fewer and wider ones, so that no name breaks inside a word. */
+/**
+ * [options] as pictures, [columns] to a row. Large print on a small phone gets fewer and wider ones, so that no name breaks
+ * inside a word: [least] is what a card with the longest of them needs in small print.
+ */
 @Composable
-internal fun <T> PickGrid(options: List<T>, columns: Int, modifier: Modifier = Modifier, card: @Composable (T, Modifier) -> Unit) {
+internal fun <T> PickGrid(options: List<T>, columns: Int, modifier: Modifier = Modifier, least: Dp = 63.dp, card: @Composable (T, Modifier) -> Unit) {
     BoxWithConstraints(modifier) {
-        val across = if (maxWidth / columns < 63.dp * LocalDensity.current.fontScale) (columns + 1) / 2 else columns
+        val across = if (maxWidth / columns < least * LocalDensity.current.fontScale) (columns + 1) / 2 else columns
         Column(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp)) {
             // Cards in a row stay as tall as each other, even when large print breaks one of their names in two.
             for (row in options.chunked(across)) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp)) {
@@ -315,23 +319,45 @@ private fun CardName(text: String, on: Boolean, palette: Palette = LocalPalette.
 /** Heavier, but not one pixel taller, so picking a card moves nothing. */
 private val chosenName = Type.body.copy(fontWeight = FontWeight.SemiBold)
 
+/** What a theme makes of a floor, a block, a gem and a letter. */
+@Composable
+private fun ThemeSample(palette: Palette, s: AppSettings) {
+    val side = 28.dp
+    val sample = rememberSample(palette, s, with(LocalDensity.current) { side.toPx() })
+    Picture(side * 3 + 6.dp, side + 6.dp) {
+        val pad = 3.dp.toPx()
+        with(sample) {
+            well(pad, pad, 3, 1, pad, 9.dp.toPx())
+            block(pad, pad, 0, 0, 7)
+            gem(pad, pad, 1, 0, 0)
+            letter(pad, pad, 2, 0, 'A')
+        }
+    }
+}
+
+/** The games in whatever the house wears now, [named] here, and in whatever it wears next. */
+@Composable
+internal fun MatchCard(named: String, palette: Palette, s: AppSettings, on: Boolean, onPick: () -> Unit) {
+    PickCard(on, onPick, Modifier.fillMaxWidth(), palette.card, palette.accent) {
+        Row(Modifier.fillMaxWidth().padding(2.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            ThemeSample(palette, s)
+            Column(Modifier.weight(1f)) {
+                CardName(AppTheme.MATCH_KINLING.label, on, palette, TextAlign.Start)
+                Text("In $named now, and always like the rest of the house.", style = Type.label, color = palette.subtext)
+            }
+            if (on) Tick(palette)
+        }
+    }
+}
+
 /** A theme, painted in itself: its own floor, block, gem and letter, over its own name. */
 @Composable
 internal fun ThemeCard(theme: AppTheme, palette: Palette, s: AppSettings, on: Boolean, onPick: () -> Unit, modifier: Modifier) {
-    val side = 28.dp
-    val sample = rememberSample(palette, s, with(LocalDensity.current) { side.toPx() })
     PickCard(on, onPick, modifier, palette.base, palette.accent) {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Picture(side * 3 + 6.dp, side + 6.dp) {
-                val pad = 3.dp.toPx()
-                with(sample) {
-                    well(pad, pad, 3, 1, pad, 9.dp.toPx())
-                    block(pad, pad, 0, 0, 7)
-                    gem(pad, pad, 1, 0, 0)
-                    letter(pad, pad, 2, 0, 'A')
-                }
-            }
-            if (on) Tick(palette.accent, Modifier.padding(end = 2.dp))
+        Box(Modifier.fillMaxWidth()) {
+            ThemeSample(palette, s)
+            // Beside the sample, or on the corner of it where three cards share a row.
+            if (on) Tick(palette, Modifier.align(Alignment.CenterEnd))
         }
         // The name comes first. Where it needs the whole card, the dots stay home.
         Layout({

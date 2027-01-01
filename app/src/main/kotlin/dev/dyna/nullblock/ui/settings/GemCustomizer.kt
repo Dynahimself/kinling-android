@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.dyna.nullblock.crystal.CrystalColor
+import dev.dyna.nullblock.data.AppSettings
 import dev.dyna.nullblock.data.CrystalStyle
 import dev.dyna.nullblock.data.GemPreset
 import dev.dyna.nullblock.data.GemShape
@@ -30,7 +31,6 @@ import dev.dyna.nullblock.ui.crystal.CrystalArt
 import dev.dyna.nullblock.ui.crystal.CrystalGlyph
 import dev.dyna.nullblock.ui.crystal.label
 import dev.dyna.nullblock.ui.theme.LocalPalette
-import dev.dyna.nullblock.ui.theme.Palette
 import dev.dyna.nullblock.ui.theme.Type
 
 /**
@@ -39,23 +39,28 @@ import dev.dyna.nullblock.ui.theme.Type
  * wears trades the two.
  */
 @Composable
-internal fun GemCustomizer(shapes: List<GemShape>, style: CrystalStyle, onPreset: (GemPreset) -> Unit, onShape: (Int, GemShape) -> Unit) {
+internal fun GemCustomizer(s: AppSettings, onPreset: (GemPreset) -> Unit, onShape: (Int, GemShape) -> Unit) {
     val p = LocalPalette.current
+    val shapes = s.gemShapes
     var slot by rememberSaveable { mutableIntStateOf(0) }
     val worn = CrystalColor.entries[slot]
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Segmented(GemPreset.entries, GemPreset.entries.firstOrNull { it.shapes == shapes }, { if (it != null) onPreset(it) },
             Modifier.fillMaxWidth(), style = Type.strong, fitted = true) { it?.title.orEmpty() }
-        Row(Modifier.fillMaxWidth().selectableGroup(), Arrangement.spacedBy(6.dp)) {
-            for (color in CrystalColor.entries) GemSlot(color, shapes[color.ordinal], color.ordinal == slot, { slot = color.ordinal }, Modifier.weight(1f))
+        Pictured(s) {
+            Row(Modifier.fillMaxWidth().selectableGroup(), Arrangement.spacedBy(6.dp)) {
+                for (color in CrystalColor.entries) GemSlot(color, shapes[color.ordinal], color.ordinal == slot, { slot = color.ordinal }, Modifier.weight(1f))
+            }
         }
         Row(Modifier.padding(top = 2.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
-            Box(Modifier.size(9.dp).background(p.crystals[slot], RoundedCornerShape(50)))
+            Pictured(s) { Box(Modifier.size(9.dp).background(LocalPalette.current.crystals[slot], RoundedCornerShape(50))) }
             Text("Choose a shape for ${worn.label}", style = Type.strong, color = p.text)
         }
-        Column(Modifier.selectableGroup(), Arrangement.spacedBy(6.dp)) {
-            for (row in GemShape.entries.chunked(4)) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
-                for (shape in row) ShapeCell(shape, slot, shapes.indexOf(shape), style, p, { onShape(slot, shape) }, Modifier.weight(1f))
+        Pictured(s) {
+            Column(Modifier.selectableGroup(), Arrangement.spacedBy(6.dp)) {
+                for (row in GemShape.entries.chunked(4)) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
+                    for (shape in row) ShapeCell(shape, slot, shapes.indexOf(shape), s.crystalStyle, { onShape(slot, shape) }, Modifier.weight(1f))
+                }
             }
         }
         Text("A dot marks a shape another gem wears. Tap it and the two trade.", style = Type.label, color = p.subtext)
@@ -77,7 +82,8 @@ private fun GemSlot(color: CrystalColor, shape: GemShape, on: Boolean, onPick: (
 
 /** A silhouette in the picked gem's colour and the current finish. [owner] is the slot that wears it now, or -1. */
 @Composable
-private fun ShapeCell(shape: GemShape, slot: Int, owner: Int, style: CrystalStyle, p: Palette, onPick: () -> Unit, modifier: Modifier) {
+private fun ShapeCell(shape: GemShape, slot: Int, owner: Int, style: CrystalStyle, onPick: () -> Unit, modifier: Modifier) {
+    val p = LocalPalette.current
     val on = owner == slot
     val round = RoundedCornerShape(13.dp)
     val side = 40.dp

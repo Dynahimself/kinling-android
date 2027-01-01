@@ -39,18 +39,25 @@ data class Stage(val wide: Boolean = false, val zoom: Float = 1f) {
 
 val LocalStage = staticCompositionLocalOf { Stage() }
 
-/** Measures the window and sets the stage in it. A phone's own density passes through untouched. */
+/** How much taller than wide the stage is, in its own dp: what is left for everything that is not the board. */
+internal val LocalSpare = staticCompositionLocalOf { 0f }
+
+/**
+ * Measures the window and sets the stage in it. A phone's own density passes through untouched. A [hosted] stage was
+ * measured without its tabs, which counts as room it has.
+ */
 @Composable
-internal fun StageBox(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+internal fun StageBox(modifier: Modifier = Modifier, hosted: Boolean = false, content: @Composable BoxScope.() -> Unit) {
     BoxWithConstraints(modifier) {
         val density = LocalDensity.current
         val stage = remember(constraints.maxWidth, constraints.maxHeight, density) {
             Stage.of(constraints.maxWidth / density.density, constraints.maxHeight / density.density)
         }
+        val spare = (constraints.maxHeight - constraints.maxWidth) / density.density / stage.zoom + if (hosted) TABS else 0f
         val zoomed = remember(density, stage) {
             if (stage.zoom == 1f) density else Density(density.density * stage.zoom, density.fontScale)
         }
-        CompositionLocalProvider(LocalStage provides stage, LocalDensity provides zoomed) {
+        CompositionLocalProvider(LocalStage provides stage, LocalSpare provides spare, LocalDensity provides zoomed) {
             Box(Modifier.fillMaxSize(), content = content)
         }
     }
@@ -83,6 +90,34 @@ internal fun Shell(bar: @Composable () -> Unit, pageMax: Dp, page: @Composable (
     }
 }
 
+/** What tabs of its own would take from a board, in dp. */
+private const val TABS = 56f
+
+/** What the house puts over a game's own controls, or null where it lies along the top of the window instead. */
+internal val LocalGameTop = staticCompositionLocalOf<(@Composable () -> Unit)?> { null }
+
+/**
+ * The page as a room of a larger house, which has the tabs. All it has of its own is a short [top], and in a wide window
+ * a board takes even that into the column beside it. The page keeps its place in the tree either way.
+ */
+@Composable
+internal fun Room(top: @Composable () -> Unit, pageMax: Dp, page: @Composable () -> Unit) {
+    Layout({
+        Box { page() }
+        Box { top() }
+    }, Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) { parts, room ->
+        val width = room.maxWidth
+        val height = room.maxHeight
+        val across = if (pageMax != Dp.Unspecified) min(width, pageMax.roundToPx()) else width
+        val over = parts[1].measure(Constraints(across, across, 0, height))
+        val body = parts[0].measure(Constraints.fixed(across, height - over.height))
+        layout(width, height) {
+            body.place((width - across) / 2, over.height)
+            over.place((width - across) / 2, 0)
+        }
+    }
+}
+
 /**
  * The three parts of every game. Upright, the board takes the height that [head] and [foot] leave. In a wide window
  * it takes the full height, and those two share the column to its left. [beside] is what the board needs next to
@@ -92,9 +127,13 @@ internal fun Shell(bar: @Composable () -> Unit, pageMax: Dp, page: @Composable (
 internal fun GameFrame(modifier: Modifier, head: @Composable ColumnScope.() -> Unit, foot: @Composable ColumnScope.() -> Unit,
     beside: Dp = 0.dp, board: @Composable () -> Unit) {
     val wide = LocalStage.current.wide
+    val over = LocalGameTop.current
     val edges = if (wide) Modifier.padding(horizontal = 16.dp, vertical = 12.dp) else Modifier.padding(horizontal = 14.dp).padding(top = 4.dp)
     Layout({
-        Column(content = head)
+        Column {
+            over?.invoke()
+            head()
+        }
         board()
         Column(content = foot)
     }, modifier.fillMaxSize().then(edges)) { parts, room ->

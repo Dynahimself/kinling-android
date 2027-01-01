@@ -21,7 +21,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
@@ -74,8 +73,7 @@ fun CrystalScreen(session: CrystalSession, settings: AppSettings, onGame: (Activ
         }
     }, foot = {
         // Tall phones have room to spare under a square board, and a wide window beside it. It keeps the run's trophies.
-        val screen = LocalConfiguration.current
-        if (stage.wide || mode != CrystalMode.ARCANE && (screen.screenHeightDp - screen.screenWidthDp) / stage.zoom >= 400) Shelf(hud)
+        if (stage.wide || mode != CrystalMode.ARCANE && LocalSpare.current >= 400) Shelf(hud)
         when {
             over && session.resultsHidden -> FinishedBar({ session.resultsHidden = false }, session::playAgain)
             mode == CrystalMode.ARCANE -> ArcanePanel(session, hud)

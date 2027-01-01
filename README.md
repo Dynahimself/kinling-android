@@ -2,12 +2,13 @@
 
 Raise a little animal with someone you love. Warm an egg together, make honey pancakes, build a wobbly block tower and come back to a note on the fridge. When the kids are asleep, there’s a whole puzzle arcade for the grown-ups, and every round fills the family’s coin jar. No ads, nothing to buy with real money, and no daily streaks to keep up.
 
-Native Android 8+ and Waydroid. Choose Storybook, Stickerbook or Cottage, then pick how much motion and sound you want.
+Native Android 8+ and Waydroid. Choose from 13 app-wide themes — Kinling’s three originals (Storybook, Stickerbook, Cottage), four cozy bright palettes, and six lamplit dark modes — then pick how much motion and sound you want.
 
 <p>
-  <img src="docs/screenshots/nursery_live_portrait.png" width="31%" alt="Mochi planning a star hunt over honey pancakes">
-  <img src="docs/screenshots/games_hub_portrait.png" width="31%" alt="The Games tab with Block, Crystal and Words, each paused with its score, and 120 coins in the jar">
-  <img src="docs/screenshots/scrapbook_notes_portrait.png" width="31%" alt="Fridge notes from Mochi about the day with Mama">
+  <img src="docs/screenshots/nursery_live_portrait.png" width="24%" alt="Mochi planning a star hunt over honey pancakes in Storybook">
+  <img src="docs/screenshots/dark_nursery_mocha.png" width="24%" alt="Lamplit dark mode nursery in Catppuccin Mocha">
+  <img src="docs/screenshots/games_hub_portrait.png" width="24%" alt="The Games tab with Block, Crystal and Words, each paused with its score, and 120 coins in the jar">
+  <img src="docs/screenshots/scrapbook_notes_portrait.png" width="24%" alt="Fridge notes from Mochi about the day with Mama">
 </p>
 
 ![The nursery in a wide Waydroid window](docs/screenshots/nursery_live_landscape.png)
@@ -49,7 +50,7 @@ Three full puzzle games with 15 modes, from [NullBlock](https://github.com/Dynah
 | Everyday modes | Pure, Daily, Zen, Blitz | Classic, Daily, Zen, Blitz | Classic, Daily, Zen, Blitz |
 | Special mode | **Flux**: special tiles and chain reactions | **Arcane**: five gem colors and two abilities | **Cipher**: clues in place of the word list |
 
-Puzzles wear your Kinling theme by default and change along with it. You can also pick Storybook, Stickerbook, Cottage or one of ten other themes just for the arcade.
+Puzzles live right inside the **Games** tab with the same navigation bar and font as the rest of Kinling. They wear your Kinling theme by default and change along with it, or you can pick any of the 13 themes just for the arcade.
 
 The **Telemetry Lab** shows how you play: heatmaps, thinking times, piece and gem statistics, a reading compass for Words, and every finished run with its seed to replay. Moves are stored only on your phone, and you can export them as JSON or CSV. For the coins, your server gets the game, mode, score and time of a finished run, and which kid you had open.
 
@@ -92,7 +93,9 @@ Promises, keepsakes, highlights and shared memories need kinling-server 1.1. The
 
 The widget follows the kid selected in the nursery. Long-press the home screen, open Widgets and drag Kinling into place. Resize it from a square to a wide card and tap to return to that kid. Four dots show tummy, rest, cleanliness and comfort. A heart means there’s mail. The app updates the widget on visits and live changes. Android checks in the background roughly every 30 minutes while a widget is pinned or care alerts are on, and you’re online.
 
-![Square and wide widgets in all three themes](docs/screenshots/widget_preview_themes.png)
+![Square and wide widgets across bright and dark themes](docs/screenshots/widget_preview_themes.png)
+
+![Dark mode widgets across all six dark themes](docs/screenshots/widget_preview_dark.png)
 
 ## Waydroid on NixOS
 

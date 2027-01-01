@@ -25,6 +25,7 @@ import dev.dyna.kinling.net.*
 import dev.dyna.kinling.ui.*
 import dev.dyna.kinling.ui.connect.Avatar
 import dev.dyna.kinling.ui.theme.*
+import dev.dyna.nullblock.ui.components.shrunk
 import java.time.Instant
 import kotlin.math.*
 import kotlinx.coroutines.delay
@@ -87,7 +88,10 @@ private fun Header(home: Family,kid: KidSummary) {
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
         Column(Modifier.weight(1f)) {
             if(home.kids.size>1) KidPicker(home,kid)
-            else Text(kid.name,style=if(kid.name.length>8 || narrow) type.titleLarge else type.headlineMedium)
+            else BoxWithConstraints {
+                // A long name takes a second line between two words. In the middle of one it would be somebody else's.
+                Text(kid.name,style=shrunk(kid.name.split(' '),if(kid.name.length>8 || narrow) type.titleLarge else type.headlineMedium,maxWidth))
+            }
         }
         CoinPill(home)
         Row(Modifier.heightIn(min=46.dp).clip(CircleShape).background(if(kid.unreadNotesCount>0) p.rose else p.card)
@@ -148,7 +152,7 @@ private fun StageView(home: Family,kid: KidSummary,height: Dp,time: Daylight,cov
             for (room in Room.entries) {
                 val active = room==current
                 Box(Modifier.weight(if(room==Room.bath) .74f else 1f).heightIn(min=40.dp)
-                    .clip(CircleShape).background(if(active) p.sage else p.card)
+                    .clip(CircleShape).background(if(active) p.chosen else p.card)
                     .semantics { selected=active }
                     .clickable(enabled=!home.busy,role=Role.RadioButton) {
                         if (!active) home.patch(KidPatch(room=room))
@@ -207,7 +211,7 @@ private fun CareBody(home: Family,kid: KidSummary,covered: Boolean,pinDock:Boole
                     Pill("Warm Egg",true,enabled=!home.busy) { home.care(home.catalog.option("warm_hands")?.interaction() ?: Interaction(Action.warm_egg)) }
                     Pill("Help Hatch Now",false,enabled=!home.busy) { home.care(null) }
                 }
-                Text("More ways to cuddle", style=type.labelMedium, color=p.primary,
+                Text("More ways to cuddle", style=type.labelMedium, color=p.legible(p.primary,p.butter),
                     modifier=Modifier.clickable(role=Role.Button) { home.panel=Panel.Egg }.padding(vertical=8.dp))
             }
         }
@@ -225,7 +229,7 @@ private fun Dock(home: Family) {
             for ((i,panel) in listOf(Panel.Food,Panel.Bath,Panel.Bedtime,Panel.Play).withIndex()) {
                 val name = if (panel == Panel.Food) "Feed" else panel.name
                 val shape = RoundedCornerShape(19.dp)
-                Column(Modifier.weight(if (panel==Panel.Bedtime) 1.15f else 1f).heightIn(min=66.dp)
+                Column(Modifier.weight(name.length+5f).heightIn(min=66.dp)
                     .clip(shape).background(listOf(p.butter,p.sky,p.lavender,p.rose)[i]).border(p.borderWidth,p.edge,shape)
                     .semantics { contentDescription="Open $name activities" }
                     .clickable(enabled=!home.busy,role=Role.Button) {
@@ -246,18 +250,22 @@ private fun NeedsStrip(needs: Needs) {
     val names=listOf("Tummy","Rest","Clean","Cozy","Wonder")
     val levels=listOf(needs.hunger,needs.energy,needs.hygiene,needs.comfort,needs.curiosity)
     val shades=listOf(p.butter,p.lavender,p.sky,p.rose,p.sage)
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-        for (i in names.indices) {
-            val level=levels[i].roundToInt().coerceIn(0,100)
-            Box(Modifier.weight(1f).heightIn(min=38.dp).clip(RoundedCornerShape(17.dp)).background(p.card)
-                .border(1.dp,p.edge,RoundedCornerShape(17.dp))
-                .semantics(mergeDescendants=true) { stateDescription="$level percent" },contentAlignment=Alignment.Center) {
-                Box(Modifier.matchParentSize()) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth(level/100f).background(shades[i]))
-                }
-                Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.padding(vertical=3.dp)) {
-                    Text(names[i],style=type.labelSmall,textAlign=TextAlign.Center)
-                    Text("$level%",style=type.labelSmall,color=if(level<30) p.danger else p.ink)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // One size for all five, small enough for the longest word on the narrowest phone.
+        val small=shrunk(names,type.labelSmall,(maxWidth-16.dp)/5-6.dp)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+            for (i in names.indices) {
+                val level=levels[i].roundToInt().coerceIn(0,100)
+                Box(Modifier.weight(1f).heightIn(min=38.dp).clip(RoundedCornerShape(17.dp)).background(p.card)
+                    .border(1.dp,p.edge,RoundedCornerShape(17.dp))
+                    .semantics(mergeDescendants=true) { stateDescription="$level percent" },contentAlignment=Alignment.Center) {
+                    Box(Modifier.matchParentSize()) {
+                        Box(Modifier.fillMaxHeight().fillMaxWidth(level/100f).background(shades[i]))
+                    }
+                    Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.padding(vertical=3.dp)) {
+                        Text(names[i],style=small,textAlign=TextAlign.Center)
+                        Text("$level%",style=small,color=if(level<30) p.legible(p.danger,shades[i]) else p.ink)
+                    }
                 }
             }
         }
@@ -313,7 +321,7 @@ private fun Talk(home: Family,kid: KidSummary) {
                 Box { if(message.isEmpty()) Text(hint,style=type.bodyLarge,color=p.quiet)
                     field() }
             })
-        Pill(if(teach) "Teach" else "Send",message.isNotBlank(),enabled=message.isNotBlank() && !home.busy,ground=p.sage) { send() }
+        Pill(if(teach) "Teach" else "Send",message.isNotBlank(),enabled=message.isNotBlank() && !home.busy,ground=p.chosen) { send() }
     }
     val other=home.family.getOrNull(1)?.displayName
     val egg=kid.stage==Stage.egg
@@ -327,7 +335,7 @@ private fun Talk(home: Family,kid: KidSummary) {
             val word=text=="Teach a word"
             val active=word && teach
             Box(Modifier.weight(text.length+7f).fillMaxHeight().heightIn(min=38.dp).clip(RoundedCornerShape(21.dp))
-                .background(if(active) p.sage else p.card)
+                .background(if(active) p.chosen else p.card)
                 .border(p.borderWidth,if(active) p.primary else p.edge,RoundedCornerShape(21.dp))
                 .semantics { if(word) selected=teach }
                 .clickable(enabled=!home.busy,role=Role.Button) {

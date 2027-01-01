@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import dev.dyna.kinling.ui.theme.Theme
+import dev.dyna.kinling.ui.theme.rounded
 import dev.dyna.nullblock.data.AppSettings
 import dev.dyna.nullblock.ui.crystal.CrystalArt
 import dev.dyna.nullblock.ui.game.BlockArt
@@ -47,27 +48,29 @@ internal val LocalCrystalGlyphs = staticCompositionLocalOf<LruCache<Float, Cryst
 
 /**
  * Every style asks for tabular figures, so scores, timers and columns never jitter.
- * [mono] is reserved for seed codes and the live HUD, where characters are compared.
+ * [mono] is reserved for seed codes and the live HUD, where characters are compared. All others are set in the round
+ * hand the rest of the house is written in, set a little tight, because a board leaves small print no room to spare.
  */
 object Type {
     private fun style(size: Int, weight: FontWeight, line: TextUnit = 1.25.em, spacing: TextUnit = 0.em,
-        family: FontFamily = FontFamily.Default) = TextStyle(
+        family: FontFamily = rounded) = TextStyle(
         fontFamily = family, fontSize = size.sp, fontWeight = weight, lineHeight = line,
         letterSpacing = spacing, fontFeatureSettings = "tnum",
         platformStyle = PlatformTextStyle(includeFontPadding = false),
-        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
+        // The round hand sits high in its line. Most of the spare room goes above it, and capitals come to stand in the middle.
+        lineHeightStyle = LineHeightStyle(if (family == rounded) LineHeightStyle.Alignment(.8f) else LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
     )
 
-    val score = style(46, FontWeight.Black, line = 1.0.em, spacing = (-.035).em)
-    val hero = style(30, FontWeight.Black, line = 1.05.em, spacing = (-.025).em)
-    val title = style(21, FontWeight.Bold, spacing = (-.01).em)
-    val heading = style(15, FontWeight.Bold)
-    val stat = style(17, FontWeight.Bold, line = 1.15.em, spacing = (-.01).em)
-    val body = style(13, FontWeight.Normal, line = 1.4.em)
-    val strong = style(13, FontWeight.SemiBold)
-    val key = style(12, FontWeight.Bold, spacing = .03.em)
-    val label = style(11, FontWeight.Medium)
-    val tiny = style(10, FontWeight.Medium)
+    val score = style(46, FontWeight.Black, line = 1.0.em, spacing = (-.045).em)
+    val hero = style(30, FontWeight.Black, line = 1.05.em, spacing = (-.035).em)
+    val title = style(21, FontWeight.Bold, spacing = (-.025).em)
+    val heading = style(15, FontWeight.Bold, spacing = (-.02).em)
+    val stat = style(17, FontWeight.Bold, line = 1.15.em, spacing = (-.025).em)
+    val body = style(13, FontWeight.Normal, line = 1.4.em, spacing = (-.01).em)
+    val strong = style(13, FontWeight.SemiBold, spacing = (-.02).em)
+    val key = style(12, FontWeight.Bold, spacing = (-.01).em)
+    val label = style(11, FontWeight.Medium, spacing = (-.01).em)
+    val tiny = style(10, FontWeight.Medium, spacing = (-.01).em)
     val mono = style(12, FontWeight.Medium, family = FontFamily.Monospace)
     /** The BLITZ clock face. Every digit is as wide as the next. */
     val clock = style(21, FontWeight.Bold, line = 1.0.em, family = FontFamily.Monospace)

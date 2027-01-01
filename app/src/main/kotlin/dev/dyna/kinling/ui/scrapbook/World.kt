@@ -255,4 +255,4 @@ private fun Records(stats:ActionStats,catalog:Catalog,modifier:Modifier=Modifier
 /** A piece of paper with a soft edge under it. */
 @Composable
 internal fun Modifier.scrap(color:Color,shape:RoundedCornerShape)=fillMaxWidth().offset(y=5.dp)
-    .background(palette.edge.copy(.52f),shape).offset(y=(-5).dp).clip(shape).background(color)
+    .background(palette.cast(.52f),shape).offset(y=(-5).dp).clip(shape).background(color)

@@ -21,6 +21,8 @@ class ArcadeHost(context: Context) {
         }
     }
     val graph by opened
+    /** The arcade if anybody has been in it yet. Asking does not open it. */
+    val visited get() = if (opened.isInitialized()) graph else null
     /** Set while a family is signed in. A run that ends without one earns nothing. */
     var bridge: ArcadeBridge? = null
 

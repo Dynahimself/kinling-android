@@ -7,7 +7,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
@@ -56,7 +58,7 @@ private fun SettingsMenu(home:Family,wide:Boolean) {
             for(page in SettingsPage.entries) {
                 val on=page==home.settingsPage
                 val shape=RoundedCornerShape(18.dp)
-                val cell=Modifier.weight(1f).fillMaxHeight().heightIn(min=48.dp).clip(shape).background(if(on) p.sage else p.card)
+                val cell=Modifier.weight(1f).fillMaxHeight().heightIn(min=48.dp).clip(shape).background(if(on) p.chosen else p.card)
                     .border(if(on) 2.5.dp else 1.dp,if(on) p.primary else p.edge,shape)
                     .semantics { selected=on }
                     .clickable(role=Role.Tab) {
@@ -113,7 +115,7 @@ private fun HouseSettings(home:Family,wide:Boolean,silence:()->Unit,time:Dayligh
                     Text(parent.displayName,style=type.headlineMedium)
                     Text("Called “${parent.kidCallsMe}”",style=type.labelMedium,color=p.primary)
                 }
-                Pill("Edit profile",false,ground=p.sage,enabled=!home.busy) {
+                Pill("Edit profile",false,ground=p.chosen,enabled=!home.busy) {
                     home.error=null
                     edit=true
                 }
@@ -121,20 +123,19 @@ private fun HouseSettings(home:Family,wide:Boolean,silence:()->Unit,time:Dayligh
             Paper {
                 Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
                     Text("Make it yours",style=type.titleLarge)
-                    Cells(Theme.entries,72.dp) { theme,cell ->
-                        val chosen=theme==store.theme
-                        val shape=RoundedCornerShape(15.dp)
-                        Column(cell.clip(shape).background(if(chosen) p.sage else p.paper)
-                            .border(if(chosen) 2.5.dp else 1.dp,if(chosen) p.primary else p.edge,shape)
-                            .semantics { selected=chosen }
-                            .clickable(role=Role.RadioButton) { store.appearance(theme); home.sound(Cue.Chime) }
-                            .padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally,
-                            verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                            CompositionLocalProvider(LocalPalette provides theme.palette()) {
-                                Playroom(home.selected?.room ?: Room.nursery,time,home.selected?.portrait() ?: Portrait(),
-                                    Modifier.fillMaxWidth().height(75.dp).clip(RoundedCornerShape(12.dp)),frozen)
+                    Text("The rooms, the puzzles and the widget all dress together.",style=type.bodyMedium)
+                    val room=home.selected?.room ?: Room.nursery
+                    val kid=home.selected?.portrait() ?: Portrait()
+                    for(shelf in ThemeShelf.entries) {
+                        Column(Modifier.padding(top=3.dp)) {
+                            Text(shelf.title,style=type.labelLarge,modifier=Modifier.semantics { heading() })
+                            Text(shelf.line,style=type.labelMedium,color=p.quiet)
+                        }
+                        Cells(Theme.entries.filter { it.shelf==shelf },72.dp) { theme,cell ->
+                            ThemeCard(theme,theme==store.theme,room,kid,time,cell) {
+                                store.appearance(theme)
+                                home.sound(Cue.Chime)
                             }
-                            Text(theme.label(),style=type.labelSmall,textAlign=TextAlign.Center)
                         }
                     }
                     Text("Motion",style=type.labelLarge)
@@ -252,6 +253,30 @@ private fun HouseSettings(home:Family,wide:Boolean,silence:()->Unit,time:Dayligh
                 }
                 BackLink("Keep ${kid.name}") { close() }
             }
+        }
+    }
+}
+
+/** One theme, painted in itself: the kid at home in it, its name in its own ink, and the colours it is made of. */
+@Composable
+private fun ThemeCard(theme:Theme,chosen:Boolean,room:Room,kid:Portrait,time:Daylight,modifier:Modifier,choose:()->Unit) {
+    val house=palette
+    val p=theme.palette()
+    val shape=RoundedCornerShape(16.dp)
+    Column(modifier.clip(shape).background(p.paper)
+        .border(if(chosen) 3.dp else 1.dp,if(chosen) house.primary else house.edge,shape)
+        .semantics { selected=chosen }
+        .clickable(role=Role.RadioButton,onClick=choose).padding(6.dp),
+        horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp)) {
+        CompositionLocalProvider(LocalPalette provides p) {
+            // Painted once. Scrolling past a dozen rooms moves finished pictures.
+            Playroom(room,time,kid,Modifier.fillMaxWidth().height(75.dp).clip(RoundedCornerShape(11.dp))
+                .graphicsLayer { compositingStrategy=CompositingStrategy.Offscreen },frozen)
+        }
+        Box(Modifier.weight(1f),contentAlignment=Alignment.Center) { Text(theme.title,style=type.labelSmall,color=p.ink,textAlign=TextAlign.Center) }
+        Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+            for(tone in listOf(p.primary,p.butter,p.rose,p.sky)) Box(Modifier.size(9.dp).background(tone,CircleShape)
+                .border(.75.dp,p.edge,CircleShape))
         }
     }
 }

@@ -89,6 +89,17 @@ verify_apk() {
         /Class descriptor/ { in_workdb=0 }
         in_workdb && /name.*: .<init>./ { workdb_init=1 }
         END { exit !(activity && app && workdb_init) }'
+    # Saved state brings these back by name.
+    "$sdk/dexdump" "$apk" | awk '
+        /Class descriptor/ { split($0, at, "\047"); class=at[2] }
+        /name +: / { split($0, at, "\047"); seen[class at[2]]=1 }
+        END {
+            count=split("Tab;PLAY Tab;TELEMETRY Tab;SETTINGS OpenSheet;NONE OpenSheet;FAIRNESS OpenSheet;NEW_RUN " \
+                "settings/SettingsTab;THEME settings/SettingsTab;PIECES settings/SettingsTab;FEEL settings/SettingsTab;DATA", names, " ")
+            for (i=1; i<=count; i++) if (!("Ldev/dyna/nullblock/ui/" names[i] in seen)) { print "Renamed: " names[i]; lost=1 }
+            if (!lost) print "Verified saved enum names"
+            exit lost
+        }'
     entries=$(unzip -Z1 "$apk")
     for abi in arm64-v8a x86_64 x86; do
         grep -q "^lib/$abi/.*\.so$" <<<"$entries" || { echo "Missing $abi" >&2; exit 1; }

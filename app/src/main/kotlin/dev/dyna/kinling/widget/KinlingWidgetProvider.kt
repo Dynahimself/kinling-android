@@ -89,16 +89,23 @@ internal object Widgets {
             }
             if(!current()) return false
             if(store.nursery?.kids?.none { it.id==result.kidId }==true) {
+                val counted=store.coinVersion
                 val kids=api.kids()
                 if(!current()) return false
-                store.cache(kids,result.kidId)
+                // A run may have been paid while this was on its way. Then the jar here is the newer one.
+                val newest=store.coinVersion==counted
+                store.cache(if(newest) kids else kids.copy(householdCoins=store.nursery?.householdCoins),result.kidId)
+                // And a payout still on its way has to notice that the jar was heard from.
+                if(newest) store.coins(kids.householdCoins)
             }
             store.cacheWidget(result)
             return true
         } catch(e:ApiError) {
             if(session.token==store.session?.token) {
                 if(e.status==401) store.signOut()
-                else if(e.code=="no_kids" && store.widget===before) store.cache(Nursery(emptyList(),session.householdName))
+                // The jar belongs to the household, and is no emptier for it.
+                else if(e.code=="no_kids" && store.widget===before)
+                    store.cache(Nursery(emptyList(),session.householdName,store.nursery?.householdCoins))
             }
             return false
         }

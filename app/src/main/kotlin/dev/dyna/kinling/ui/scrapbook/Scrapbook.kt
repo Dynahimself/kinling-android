@@ -19,6 +19,7 @@ import dev.dyna.kinling.ui.*
 import dev.dyna.kinling.ui.connect.Avatar
 import dev.dyna.kinling.ui.nursery.KidPicker
 import dev.dyna.kinling.ui.theme.*
+import dev.dyna.nullblock.ui.components.shrunk
 import kotlin.math.roundToInt
 import kotlinx.coroutines.*
 
@@ -259,7 +260,7 @@ internal fun MemoriesPage(kid: KidSummary,data: Memories,family:List<Parent>,abo
                 Text(item.fact,style=type.bodyLarge)
                 Wrap {
                     Pill(if(item.pinned) "Unpin" else "Pin",item.pinned,compact=true,enabled=!busy) { pin(item) }
-                    Pill("Edit",false,enabled=!busy,ground=p.sage) { edit(item) }
+                    Pill("Edit",false,enabled=!busy,ground=p.chosen) { edit(item) }
                     Pill("Delete",false,enabled=!busy,ground=p.rose) { delete(item) }
                 }
                 if(tapped?.id==item.id) Feedback(error)
@@ -332,13 +333,17 @@ internal fun GrowingUp(kid: KidSummary,traits: Personality?,data: Memories,stats
     Paper {
         Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Text("Growing into myself",style=type.titleLarge)
-            Row(Modifier.fillMaxWidth()) {
-                for(stage in Stage.entries) {
-                    Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally) {
-                        Kinling(kid.portrait().copy(stage=stage,pose=Pose.wave,accessory=Accessory.none),
-                            Modifier.fillMaxWidth().aspectRatio(1f).alpha(if(stage<=kid.stage) 1f else .47f),frozen)
-                        Box(Modifier.fillMaxWidth().height(6.dp).background(if(stage<=kid.stage) p.primary else p.edge))
-                        Text(stage.label(),style=type.labelSmall,textAlign=TextAlign.Center)
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val words=Stage.entries.flatMap { it.label().split(' ') }
+                val small=shrunk(words,type.labelSmall,maxWidth/Stage.entries.size-4.dp)
+                Row(Modifier.fillMaxWidth()) {
+                    for(stage in Stage.entries) {
+                        Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally) {
+                            Kinling(kid.portrait().copy(stage=stage,pose=Pose.wave,accessory=Accessory.none),
+                                Modifier.fillMaxWidth().aspectRatio(1f).alpha(if(stage<=kid.stage) 1f else .47f),frozen)
+                            Box(Modifier.fillMaxWidth().height(6.dp).background(if(stage<=kid.stage) p.primary else p.edge))
+                            Text(stage.label(),style=small,textAlign=TextAlign.Center)
+                        }
                     }
                 }
             }

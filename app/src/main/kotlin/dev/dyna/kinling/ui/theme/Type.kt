@@ -6,11 +6,16 @@ import androidx.compose.ui.text.font.*
 import androidx.compose.ui.unit.sp
 import dev.dyna.kinling.R
 
-private val rounded = FontFamily(Font(R.font.nunito_550), Font(R.font.nunito_800, FontWeight.Bold))
+/**
+ * Everything but the titles of a book, and every word and number around the puzzles. Both files are Nunito with less air
+ * above and below a line, .87 and .30 em, so that a row of a board is no taller than its own line height says.
+ */
+internal val rounded = FontFamily(Font(R.font.nunito_550), Font(R.font.nunito_800, FontWeight.Bold))
 private val serif = FontFamily(Font(R.font.fraunces, FontWeight.Bold))
 
-internal fun lettering(theme: Theme): Typography {
-    val titles = if (theme == Theme.STICKERBOOK) rounded else serif
+/** Rooms with candy outlines have round titles, the others are set like a book. */
+internal fun lettering(p: Palette): Typography {
+    val titles = if (p.roomStyle == RoomStyle.Candy) rounded else serif
     fun type(size: Int, height: Int, family: FontFamily = rounded, bold: Boolean = true) =
         TextStyle(
             fontFamily = family,

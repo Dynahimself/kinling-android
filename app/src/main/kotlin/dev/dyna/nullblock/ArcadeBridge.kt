@@ -28,11 +28,17 @@ class ArcadeBridge(
     private val full: () -> Boolean,
     private val online: () -> Boolean,
     private val household: () -> String,
+    private val kid: () -> String?,
     /** Pays a finished run into the jar and says what it is worth, or null when there is nothing to pay. */
     val onRunCompleted: (ArcadeRun) -> Int?,
     val onBackToHub: () -> Unit,
-    /** Told which page is being left. The games turn their own pages, so nobody outside can know. */
-    val onOpenSettings: (Tab) -> Unit
+    /** Told whenever the board and the lab turn into each other. The house brings the family back to the page they left. */
+    val onTurn: (Tab) -> Unit,
+    val onOpenSettings: () -> Unit,
+    /** The shared jar opens over the game, which waits for it. */
+    val onOpenJar: () -> Unit,
+    /** Home to the kid with what a run has earned. */
+    val onVisitNursery: () -> Unit
 ) {
     /** What [dev.dyna.nullblock.data.AppTheme.MATCH_KINLING] looks like right now. */
     val kinlingTheme get() = theme()
@@ -43,4 +49,6 @@ class ArcadeBridge(
     /** Coins earned away from home wait for the way back. */
     val connected get() = online()
     val householdName get() = household()
+    /** Who is waiting in the nursery, or null in an empty nest. */
+    val kidName get() = kid()
 }

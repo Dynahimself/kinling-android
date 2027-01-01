@@ -1,6 +1,7 @@
 package dev.dyna.kinling.ui.nursery
 
 import android.graphics.*
+import androidx.compose.ui.graphics.toArgb
 import dev.dyna.kinling.art.*
 import dev.dyna.kinling.net.*
 import dev.dyna.kinling.ui.theme.*
@@ -11,7 +12,7 @@ import kotlin.math.*
  * Draws a [Round] on its 340 × 320 board. Whatever never moves is painted once into a bitmap, and
  * everything else reuses the brushes, shaders and paths below, so a playing frame allocates nothing.
  */
-internal class GameArt(kid: KidSummary, p: Palette, letters: Typeface?) : Sketch(p) {
+internal class GameArt(kid: KidSummary, p: Palette, letters: Typeface?) : Sketch(p, scene = true) {
     private val peek = KinlingArt(kid.portrait().copy(pose = Pose.peek, mood = Mood.curious), p)
     private val cheer = KinlingArt(kid.portrait().copy(pose = Pose.bounce, mood = Mood.excited), p)
     private val watch = KinlingArt(kid.portrait().copy(pose = Pose.idle, mood = Mood.happy), p)
@@ -35,6 +36,12 @@ internal class GameArt(kid: KidSummary, p: Palette, letters: Typeface?) : Sketch
             textAlign = Paint.Align.CENTER
             strokeJoin = Paint.Join.ROUND
         }
+    // By lamplight the painted walls step back, and only what is played with keeps its full colour.
+    private val lamplight =
+        if (p.isDark) Lamplight(p.paints.lamp.toArgb(), p.paints.dusk.toArgb(), 170f, 150f, 300f) else null
+    private val fabric = if (p.isDark) tint(rose, P.plum, .46f) else rose
+    private val frame = if (p.isDark) tint(butter, P.plum, .58f) else butter
+    private val timber = if (p.isDark) tint(P.toast, P.plum, .55f) else P.toast
     private var backdrop: Bitmap? = null
     private var ready: Game? = null
 
@@ -75,6 +82,7 @@ internal class GameArt(kid: KidSummary, p: Palette, letters: Typeface?) : Sketch
                 Game.block_tower -> playroom()
                 else -> evening()
             }
+            if (game == Game.block_tower) lamplight?.fall(c, 0f, 0f, 340f, 320f)
         }
         backdrop = image
         ready = game
@@ -126,12 +134,12 @@ internal class GameArt(kid: KidSummary, p: Palette, letters: Typeface?) : Sketch
             cloth.quadTo((x + next) / 2, 284f + 17f, next, 284f)
         }
         cloth.close()
-        shape(cloth, rose, rim, 3.4f)
+        shape(cloth, fabric, rim, 3.4f)
         for (i in 0 until folds) {
             val x = inner + step * (i + .5f)
             val drift = sway * (1 - (i + .5f) / 6f)
             dash(x + step * .32f, 44f, x + step * .32f + drift, 281f, fade(P.berry, if (pinch < .8f) 96 else 58), abs(step) * .3f)
-            dash(x - step * .2f, 44f, x - step * .2f + drift, 284f, fade(P.icing, 112), abs(step) * .17f)
+            dash(x - step * .2f, 44f, x - step * .2f + drift, 284f, fade(P.icing, if (p.isDark) 44 else 112), abs(step) * .17f)
             for (k in 0..3) {
                 val y = 88f + k * 52f + if (i % 2 == 0) 0f else 26f
                 if (y > 262f) continue
@@ -164,13 +172,13 @@ internal class GameArt(kid: KidSummary, p: Palette, letters: Typeface?) : Sketch
         drape(16f + left * 116f, 170f - middle * 66f, breeze + r.gaps[0].speed * 1.6f - r.gaps[1].speed * 1.3f)
         drape(324f - right * 116f, 170f + middle * 66f, breeze - r.gaps[2].speed * 1.6f + r.gaps[1].speed * 1.3f)
         // The window's own frame is in front, so nobody ever leans through a wall.
-        box(-8f, -8f, 24f, 340f, 0f, butter, rim, 3f)
-        box(324f, -8f, 24f, 340f, 0f, butter, rim, 3f)
+        box(-8f, -8f, 24f, 340f, 0f, frame, rim, 3f)
+        box(324f, -8f, 24f, 340f, 0f, frame, rim, 3f)
         for (i in 0..3) {
             heart(8f, 92f + i * 58f, .34f, P.coral)
             heart(332f, 92f + i * 58f, .34f, P.coral)
         }
-        box(-8f, 306f, 356f, 24f, 0f, P.toast, rim, 3f)
+        box(-8f, 306f, 356f, 24f, 0f, timber, rim, 3f)
         dash(4f, 311f, 336f, 311f, fade(P.icing, 120), 2f)
         valance(r, t)
     }
@@ -180,7 +188,7 @@ internal class GameArt(kid: KidSummary, p: Palette, letters: Typeface?) : Sketch
         for (i in 0..5) {
             val x = 56.7f * (i + .5f)
             val dip = if (i % 2 == 0) 60f else 56f
-            at(x, 0f) { shape("M-29,-6 H29 V38 Q14,66 0,66 Q-14,66 -29,38Z", if (i % 2 == 0) P.coral else butter, rim, 3f) }
+            at(x, 0f) { shape("M-29,-6 H29 V38 Q14,66 0,66 Q-14,66 -29,38Z", if (i % 2 == 0) P.coral else frame, rim, 3f) }
             at(x, dip - 24f, .62f) { if (i % 2 == 0) star(0f, 0f, 1f, P.lemon, 8f, rim) else heart(0f, 0f, 1.1f, P.coral) }
         }
         for (i in 1..5) at(56.7f * i, 38f, angle = (if (r.still) 0f else sin(t * 1.9f + i * .9f) * 5f) + stir * (if (i % 2 == 0) 1f else 1.4f)) {
@@ -189,7 +197,7 @@ internal class GameArt(kid: KidSummary, p: Palette, letters: Typeface?) : Sketch
             stroke("M-2.6,19 L-3.4,32 M2.6,19 L3.4,32", fade(P.crust, 150), 1.5f)
             oval(0f, 13f, 5.6f, 4.8f, P.lemon, rim, 2f)
         }
-        box(-6f, -8f, 352f, 22f, 5f, P.toast, rim, 3f)
+        box(-6f, -8f, 352f, 22f, 5f, timber, rim, 3f)
         dash(4f, 0f, 336f, 0f, fade(P.icing, 150), 2.4f)
     }
 
