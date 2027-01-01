@@ -2,16 +2,26 @@
 
 Raise a little animal with someone you love. Warm an egg together, make honey pancakes, build a wobbly block tower and come back to a note on the fridge. When the kids are asleep, there’s a whole puzzle arcade for the grown-ups, and every round fills the family’s coin jar. No ads, nothing to buy with real money, and no daily streaks to keep up.
 
-Native Android 8+ and Waydroid. Choose from 13 app-wide themes — Kinling’s three originals (Storybook, Stickerbook, Cottage), four cozy bright palettes, and six lamplit dark modes — then pick how much motion and sound you want.
+Native Android 8+ and Waydroid. Choose from 13 app-wide themes — Kinling’s three originals (Storybook, Stickerbook, Cottage), four cozy bright palettes, and six lamplit dark modes — decorate each room with custom rugs, lights, and corner toys, choose from four weather atmospheres, and pick how much motion and sound you want.
 
 <p>
   <img src="docs/screenshots/nursery_live_portrait.png" width="24%" alt="Mochi planning a star hunt over honey pancakes in Storybook">
   <img src="docs/screenshots/dark_nursery_mocha.png" width="24%" alt="Lamplit dark mode nursery in Catppuccin Mocha">
+  <img src="docs/screenshots/decor_drawer_dark.png" width="24%" alt="Decorate drawer with live room preview, rugs, lights, and corner toys in dark mode">
   <img src="docs/screenshots/games_hub_portrait.png" width="24%" alt="The Games tab with Block, Crystal and Words, each paused with its score, and 120 coins in the jar">
-  <img src="docs/screenshots/scrapbook_notes_portrait.png" width="24%" alt="Fridge notes from Mochi about the day with Mama">
 </p>
 
 ![The nursery in a wide Waydroid window](docs/screenshots/nursery_live_landscape.png)
+
+## Living spaces & hanging out
+
+Every room is alive. Wind billows the curtains and vines, four selectable atmospheres (**Breezy**, **Rainy**, **Petals & Fireflies**, **Snowy**) roll past the window and backyard, and twelve room & corner props answer taps with sound, particles, and a glance from your kid.
+
+Open **Decorate** in any room to pick its **rug or picnic blanket** (4 styles), **lights or garland** (fairy lights, paper lanterns, star garland, cozy candles), and a **corner prop** (Game nook, Art easel, Snack tray, Toy basket, or Beanbag) that physically sits in the room and nudges your kid toward that activity.
+
+![Living rooms with all 13 animals hanging out autonomously](docs/screenshots/hangout_rooms_light.png)
+
+![Decorated nursery, kitchen, bath and backyard in Catppuccin Mocha](docs/screenshots/decor_rooms_mocha.png)
 
 ## Bring a Kinling home
 
@@ -24,7 +34,7 @@ Anyone with the household password can pick a profile and read the scrapbook, so
 
 ## Thirteen animals, each with its own ways
 
-Panda, red panda, fox, bunny, bear, kitten, puppy, penguin, otter, froglet, bat, chinchilla and snake. The species matters: a bat is up at night and naps hanging upside down, a chinchilla wants dust and never water, and a snake likes a sunny blanket, warm mist and a slow supper. The adoption page tells you about each one, and care drawers mark what your kid loves.
+Panda, red panda, fox, bunny, bear, kitten, puppy, penguin, otter, froglet, bat, chinchilla and snake. Every species moves, plays, snacks, grooms, lounges, sleeps and reacts in its own way across the rooms, mini-games, adoption page, wardrobe and home-screen widgets — from upside-down hanging bats and S-wave slithering snakes to pebble-juggling otters, belly-sliding penguins, somersaulting pandas and dust-rolling chinchillas. While you watch, your kid autonomously wanders and cycles through eight hanging-out activities (playing handhelds, toys, reading/doodling, snacking, window-watching, grooming, and lounging), and eggs rock, glow, peek and chime until they hatch. The adoption page tells you about each species, and care drawers mark what your kid loves.
 
 ## One jar of coins
 
@@ -83,19 +93,27 @@ A Kinling grows up with all of its parents. It knows who sang which song and nev
 - **Promises & plans** keeps track of the pillow fort you promised, trips you planned, wishes, and questions your kid is saving for somebody. Mark one kept or let it go. If you tap the wrong one, undo it.
 - **Keepsake box** holds the drawings, crafts, treasures, songs, stories and inside jokes your kid wants to keep, and who made them together.
 - **Play & highlights** shows what each co-parent has been up to, the best mini-game scores and your favorite rituals.
-- **Fridge notes** are little letters from your kid, each addressed to one parent. The **Journal** has every visit, with what was said and what changed.
+- **Fridge notes & closeness** — read little letters from your kid addressed to each parent, see when your co-parent is online right in the nursery, tap a quick closeness note chip (*Missing you*, *Thinking of you*, *Studying*, *Gaming*, *Napping*, *Free to hang*) to ask your kid to leave a note, or set a local status badge for your widget. The **Journal** has every visit, with what was said and what changed.
 
 In the nursery, ask “What did you do with Sam?” or “Any promises waiting?” to hear it from the kid. Memories are read from your server each time and never enter the app’s offline cache.
 
 Promises, keepsakes, highlights and shared memories need kinling-server 1.1. The app still works with 1.0 and leaves those pages out.
 
-## Home screen widget
+## Home screen widgets
 
-The widget follows the kid selected in the nursery. Long-press the home screen, open Widgets and drag Kinling into place. Resize it from a square to a wide card and tap to return to that kid. Four dots show tummy, rest, cleanliness and comfort. A heart means there’s mail. The app updates the widget on visits and live changes. Android checks in the background roughly every 30 minutes while a widget is pinned or care alerts are on, and you’re online.
+The widget follows the kid selected in the nursery — complete with their room decor, weather, daylight and theme. Choose from three discrete styles under **Settings → Kinling → Home screen widget**:
 
-![Square and wide widgets across bright and dark themes](docs/screenshots/widget_preview_themes.png)
+- **Living Room**: full illustrated decorated room with speech bubble, need dots and mail heart.
+- **Status Card**: close-up framed portrait, labeled mini need bars, thought bubble and optional parent status badge.
+- **Pocket Window**: framed arched window peeking straight into the room, tailored for compact 2×2 squares and wide strips.
 
-![Dark mode widgets across all six dark themes](docs/screenshots/widget_preview_dark.png)
+Long-press the home screen, open Widgets and drag Kinling into place. Resize it from a square to a wide or tall card and tap to return to that kid. The app updates the widget on visits and live changes, and Android refreshes roughly every 30 minutes while online.
+
+![Status Card widgets across all 13 themes and species](docs/screenshots/widget_status_card_themes.png)
+
+![Pocket Window widgets across all 13 themes and species](docs/screenshots/widget_pocket_window_themes.png)
+
+![Square and wide Living Room widgets across bright and dark themes](docs/screenshots/widget_preview_themes.png)
 
 ## Waydroid on NixOS
 
